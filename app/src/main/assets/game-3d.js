@@ -42,7 +42,7 @@ const state = {
   score:[0,0], seconds:0, active:9, owner:9, lastTouch:0,
   ball:null, players:[], officials:[], joystick:{x:0,y:0},
   sprint:false, cameraMode:0, zoom:1, clockUi:0, aiTimer:0,
-  restart:null, restartTeam:0, restartDelay:0, leagueRound:0, cupStage:0,
+  restart:null, restartTeam:0, restartDelay:0, noOffsideNextPass:false, leagueRound:0, cupStage:0,
   audio:false, quality:'auto', language:'sw', renderer:null,
   scene:null, camera:null, clock:0, lastFrame:0, raf:0,
   objects:[], table:null, resultSaved:false
@@ -438,7 +438,8 @@ function restartBall(type,team,x=0,z=0) {
 }
 function takeRestart() {
   if(!state.restart)return;
-  const team=state.restartTeam;
+  const type=state.restart,team=state.restartTeam;
+  state.noOffsideNextPass=['corner','throw','goal'].includes(type);
   const nearest=nearestPlayer(team,state.ball.mesh.position);
   const playerIndex=nearest.index;
   if(playerIndex>=0){
@@ -504,7 +505,7 @@ function updatePlayers(dt) {
       target.z+=THREE.MathUtils.clamp(ballPos.z*.18,-10,10);
       if(local===0){const ownGoalZ=team===0?HALF_L-1.35:-HALF_L+1.35;target.x=THREE.MathUtils.clamp(ballPos.x*.55,-6.8,6.8);target.z=ownGoalZ;if(Math.abs(ballPos.z-ownGoalZ)<19)target.x=THREE.MathUtils.clamp(ballPos.x,-6.8,6.8);}
       const chaser=team===0?nearHome:nearAway;
-      if((!carrier || carrier.team!==team) && chaser.index===i) {
+      if((!carrier || carrier.team!==team) && chaser.index===i && local!==0) {
         target.x=ballPos.x;target.z=ballPos.z;
       } else if(carrier && carrier.team===team && (local===9||local===10)){
         target.z+=direction*-5;
@@ -541,7 +542,7 @@ function releaseBall(target,power,lift=0) {
   state.ball.height=.42;
   state.ball.velocity.set(target.x*power,lift,target.z*power);
   state.ball.lastOwner=owner.team;
-  state.lastTouch=owner.team;state.owner=null;state.restart=null;
+  state.lastTouch=owner.team;state.owner=null;state.restart=null;state.noOffsideNextPass=false;
 }
 function attemptPass() {
   if(!state.playing||state.paused)return;
@@ -561,9 +562,9 @@ function attemptPass() {
   }
   choices.sort((a,b)=>(b.ahead?1:0)-(a.ahead?1:0)+(a.distance-b.distance)*-.015);
   let target=choices.length?choices[0].p.root.position.clone():new THREE.Vector3(p.root.position.x,p.root.position.y,p.root.position.z-12);
-  const defenders=state.players.slice(11,22).filter(q=>!q.keeper).map(q=>q.root.position.z).sort((a,b)=>a-b);
+  const defenders=state.players.slice(11,22).map(q=>q.root.position.z).sort((a,b)=>a-b);
   const line=defenders.length?defenders[1]:-30;
-  if(target.z<line-1.0 && target.z<pos.z){showToast('OFFSIDE · FREE KICK KWA MPINZANI');restartBall('free',1,target.x,target.z);return;}
+  if(!state.noOffsideNextPass && pos.z<0 && target.z<line-1.0 && target.z<pos.z){showToast('OFFSIDE · FREE KICK KWA MPINZANI');restartBall('free',1,target.x,target.z);return;}
   const dir=target.sub(pos);dir.y=0;dir.normalize();
   releaseBall(dir,16.5,.9);showToast('PASI SAHIHI');
 }
@@ -633,6 +634,18 @@ function handleBall(dt) {
     ball.velocity.x*=Math.pow(.985,dt*60);ball.velocity.z*=Math.pow(.985,dt*60);
     ball.mesh.rotation.x+=ball.velocity.z*dt*1.8;ball.mesh.rotation.z-=ball.velocity.x*dt*1.8;
     ball.height=pos.y;
+    if(state.owner===null){
+      for(const keeperIndex of [0,11]){
+        const keeper=state.players[keeperIndex];
+        const distance=Math.hypot(keeper.root.position.x-pos.x,keeper.root.position.z-pos.z);
+        if(distance<1.8 && pos.y<GOAL_H+.35){
+          state.owner=keeperIndex;state.lastTouch=keeper.team;
+          ball.velocity.set(0,0,0);ball.height=.35;
+          showToast(keeper.team===0?'KIPA AMEOKOA!':'GREAT GOALKEEPER SAVE!',1200);
+          break;
+        }
+      }
+    }
     pickUpBall();
   }
   ball.shadow.position.set(pos.x,.035,pos.z);
