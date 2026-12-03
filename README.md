@@ -20,11 +20,13 @@ Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 - Three camera views
 - Match HUD, team selection and three tactical formations
 - Tanzania Premier League-inspired 16-club season-table foundation with local persistence
-- Playable friendly and league modes; cup and manager/career entries are visibly marked as in development
+- Playable friendly, league and first Career Manager mode with local save, 30-match seasons, standings points, manager XP/levels, reputation and club budget
+- Live FPS counter with adaptive render-resolution scaling when frame rate drops
+- Motion-capture retarget workflow specification; procedural animation remains runtime fallback until licensed captured GLB clips are supplied
 - Android APK CI workflow
 
 ## Important development status
-This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. Player models and animations are procedural placeholders, not licensed real-player scans or motion-capture assets. Basic goalkeeper save reactions and goal-frame collisions are included; advanced goalkeeper AI, full referee logic and Laws of the Game, substitutions, career progression, tournament brackets, commentary, multiplayer and rigorous physical-device performance testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
+This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. Player models and current animations remain procedural; motion-capture capture/retarget import is not yet populated with recorded GLB clips. Basic goalkeeper save reactions and goal-frame collisions are included; advanced goalkeeper AI, full referee logic and Laws of the Game, substitutions, career progression, tournament brackets, commentary, multiplayer and rigorous physical-device performance testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
 
 ## Automated checks
 The GitHub Actions workflow runs a JavaScript syntax check and a game-contract smoke test. These validate local engine linkage, UI selector consistency, club count and key match-flow rules before compiling the Android APK. They do not replace running the APK on physical Android devices.

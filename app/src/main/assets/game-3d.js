@@ -64,6 +64,14 @@ function getTable() {
   return saved;
 }
 state.table = getTable();
+function freshCareer() { return {version:1,club:0,season:2027,played:0,wins:0,draws:0,losses:0,goalsFor:0,goalsAgainst:0,points:0,xp:0,reputation:50,budget:25000000,managerLevel:1,lastResult:'Bado hujacheza mechi ya ligi',history:[]}; }
+function getCareer() { const saved=storageRead('tayode-football-career-v1',null); return saved&&saved.version===1?{...freshCareer(),...saved}:freshCareer(); }
+state.career=getCareer();
+function saveCareer(){storageWrite('tayode-football-career-v1',state.career);}
+function careerOpponent(){const pair=fixturesForRound(state.career.played%30).find(p=>p.includes(state.career.club));return pair?(pair[0]===state.career.club?pair[1]:pair[0]):(state.career.club+1)%teams.length;}
+function renderCareer(){const c=state.career;$('careerSummary').innerHTML='<b>'+teams[c.club].name+'</b> · Msimu '+c.season+'<br>Mechi '+c.played+'/30 · Pointi '+c.points+' · XP '+c.xp+'<br>Ushindi '+c.wins+' · Sare '+c.draws+' · Vipigo '+c.losses+'<br>Bajeti TSh '+c.budget.toLocaleString('en-US')+' · Sifa '+c.reputation+'/100<br><small>'+c.lastResult+'</small>';$('careerClub').value=String(c.club);}
+function completeCareerMatch(){const c=state.career,h=state.score[0],a=state.score[1],home=state.homeTeam===c.club,gf=home?h:a,ga=home?a:h;c.played++;c.goalsFor+=gf;c.goalsAgainst+=ga;let xp=45+gf*12;if(gf>ga){c.wins++;c.points+=3;c.reputation=Math.min(100,c.reputation+2);c.budget+=1800000;xp+=55;c.lastResult='Ushindi '+gf+'-'+ga;}else if(gf===ga){c.draws++;c.points++;c.budget+=650000;xp+=25;c.lastResult='Sare '+gf+'-'+ga;}else{c.losses++;c.reputation=Math.max(0,c.reputation-2);c.budget=Math.max(0,c.budget-350000);c.lastResult='Kipigo '+gf+'-'+ga;}c.xp+=xp;c.managerLevel=1+Math.floor(c.xp/500);c.history.unshift({opponent:teams[state.awayTeam===c.club?state.homeTeam:state.awayTeam].name,score:gf+'-'+ga,result:gf>ga?'W':gf===ga?'D':'L',season:c.season});c.history=c.history.slice(0,10);if(c.played>=30){c.season++;c.played=0;c.points=0;c.wins=0;c.draws=0;c.losses=0;c.goalsFor=0;c.goalsAgainst=0;c.history.unshift({opponent:'MSIMU MPYA',score:String(c.season),result:'SEASON',season:c.season});}saveCareer();renderCareer();}
+
 
 function fixturesForRound(round) {
   const base = teams.map((_, i) => i);
@@ -122,22 +130,23 @@ function showMenu() {
   $('leaguePanel').classList.add('hidden');
 }
 function setMode(mode) {
-  if(mode==='cup'||mode==='career'){
-    showToast(mode==='cup'?'KOMBE LA TAYODE LINAANDALIWA':'KOCHA MODE INAANDALIWA',2600);
-    return;
-  }
+  if(mode==='cup'){showToast('MFUMO WA KOMBE BADO UNAENDELEZWA',2200);return;}
   state.mode=mode;
+  if(mode==='career'){renderCareer();$('homeTeam').value=String(state.career.club);$('awayTeam').value=String(careerOpponent());}
+  else if(mode==='friendly'){$('homeTeam').value='0';$('awayTeam').value='1';}
+
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.mode===mode));
   const names={friendly:'MECHI YA KIRAFIKI',league:'LIGI KUU TANZANIA',cup:'KOMBE LA TAYODE',career:'KAZI YA KOCHA'};
   $('modeCaption').textContent=names[mode] || names.friendly;
-  $('opponentField').classList.toggle('hidden',mode==='league');
-  if (mode==='league') $('opponentHint').textContent='Mpinzani atachaguliwa na ratiba ya ligi.';
-  else $('opponentHint').textContent='Chagua timu utakayokutana nayo.';
+  $('opponentField').classList.toggle('hidden',mode==='league'||mode==='career');
+  $('careerSummary').classList.toggle('hidden',mode!=='career');$('careerClubField').classList.toggle('hidden',mode!=='career');
+  if(mode==='league')$('opponentHint').textContent='Mpinzani atachaguliwa na ratiba ya ligi.';else if(mode==='career')$('opponentHint').textContent='Simamia klabu, cheza mechi 30 za msimu na panda kiwango cha kocha.';else $('opponentHint').textContent='Chagua timu utakayokutana nayo.';
 }
 function populateTeams() {
   $('homeTeam').innerHTML=teams.map((t,i)=>'<option value="'+i+'">'+t.name+'</option>').join('');
   $('awayTeam').innerHTML=teams.map((t,i)=>'<option value="'+i+'">'+t.name+'</option>').join('');
   $('homeTeam').value='0'; $('awayTeam').value='1';
+  $('careerClub').innerHTML=teams.map((t,i)=>'<option value="'+i+'">'+t.name+'</option>').join('');
 }
 function renderTable() {
   const order=sortedTable();
@@ -552,6 +561,7 @@ function startMatch() {
   state.homeTeam=Number($('homeTeam').value);
   state.awayTeam=Number($('awayTeam').value);
   state.formation=$('formation').value;
+  if(state.mode==='career'){state.homeTeam=state.career.club;state.awayTeam=careerOpponent();$('homeTeam').value=String(state.homeTeam);$('awayTeam').value=String(state.awayTeam);}
   if(state.mode==='league'){
     const pair=fixturesForRound(state.leagueRound%30).find(p=>p.includes(state.homeTeam));
     if(pair){state.awayTeam=pair[0]===state.homeTeam?pair[1]:pair[0];}
@@ -570,7 +580,7 @@ function startMatch() {
   $('homeName').textContent=teams[state.homeTeam].short;
   $('awayName').textContent=teams[state.awayTeam].short;
   $('scoreValue').textContent='0 - 0';$('clockValue').textContent='00:00';
-  $('competitionName').textContent=state.mode==='league'?'LIGI KUU TANZANIA':state.mode==='cup'?'KOMBE LA TAYODE':state.mode==='career'?'KOCHA MODE':'MECHI YA KIRAFIKI';
+  $('competitionName').textContent=state.mode==='league'?'LIGI KUU TANZANIA':state.mode==='cup'?'KOMBE LA TAYODE':state.mode==='career'?'CAREER · '+teams[state.career.club].short+' · MSIMU '+state.career.season:'MECHI YA KIRAFIKI';
   $('menu').classList.add('hidden');$('leaguePanel').classList.add('hidden');
   $('matchHud').classList.remove('hidden');$('controls').classList.remove('hidden');
   $('pausePanel').classList.add('hidden');
@@ -905,6 +915,7 @@ function scoreGoal(team) {
 }
 function finishMatch() {
   state.ended=true;state.playing=false;state.owner=null;
+  if(state.mode==='career'&&!state.resultSaved){state.resultSaved=true;completeCareerMatch();}
   if(state.mode==='league'&&!state.resultSaved){
     state.resultSaved=true;
     simulateOtherLeagueGames(state.homeTeam,state.awayTeam);
@@ -952,10 +963,11 @@ function updateCamera(dt) {
   lookPoint.lerp(targetLook,Math.min(1,dt*2.5));
   state.camera.lookAt(targetLook);
 }
+
+function updatePerformance(dt){if(!state.performance)state.performance={frames:0,elapsed:0,fps:0,slow:0};const p=state.performance;p.frames++;p.elapsed+=dt;if(p.elapsed>=.6){p.fps=Math.round(p.frames/p.elapsed);p.frames=0;p.elapsed=0;$('fpsValue').textContent=p.fps+' FPS';$('fpsValue').classList.toggle('fps-low',p.fps<25);if(p.fps<24)p.slow++;else p.slow=Math.max(0,p.slow-1);if(p.slow>=3&&state.renderer){const ratio=Math.max(.75,state.renderer.getPixelRatio()-.12);if(ratio<state.renderer.getPixelRatio()){state.renderer.setPixelRatio(ratio);state.renderer.setSize(innerWidth,innerHeight,false);showToast('FPS MODE: GRAPHICS ZIMEPUNGUZWA');}p.slow=0;}else if(p.fps>=52&&state.renderer&&(navigator.deviceMemory||4)>3){const ratio=Math.min(Math.min(devicePixelRatio||1,1.45),state.renderer.getPixelRatio()+.04);if(ratio>state.renderer.getPixelRatio()){state.renderer.setPixelRatio(ratio);state.renderer.setSize(innerWidth,innerHeight,false);}}}}
 function loop(now) {
   state.raf=requestAnimationFrame(loop);
-  const dt=Math.min(.045,Math.max(0,(now-state.lastFrame)/1000));
-  state.lastFrame=now;
+  const rawDt=Math.max(0,(now-state.lastFrame)/1000);const dt=Math.min(.045,rawDt);state.lastFrame=now;updatePerformance(rawDt);
   updateGame(dt);
   if(state.renderer&&state.scene&&state.camera){
     updateCamera(dt);
@@ -999,7 +1011,9 @@ function bindControls() {
   $('playBtn').addEventListener('click',startMatch);
   $('leagueBtn').addEventListener('click',openLeague);
   $('closeLeagueBtn').addEventListener('click',closeLeague);
-  $('homeTeam').addEventListener('change',()=>{if(state.mode==='league')renderTable();});
+  $('homeTeam').addEventListener('change',()=>{if(state.mode==='league')renderTable();if(state.mode==='career'){state.career.club=Number($('homeTeam').value);saveCareer();renderCareer();}});
+  $('careerClub').addEventListener('change',()=>{state.career.club=Number($('careerClub').value);saveCareer();renderCareer();$('homeTeam').value=String(state.career.club);$('awayTeam').value=String(careerOpponent());});
+  $('careerResetBtn').addEventListener('click',()=>{if(confirm('Una uhakika unataka kuanza upya Career Mode?')){state.career=freshCareer();saveCareer();renderCareer();showToast('CAREER MPYA IMEANZISHWA');}});
   $('langBtn').addEventListener('click',()=>{state.language=state.language==='sw'?'en':'sw';$('langBtn').textContent=state.language==='sw'?'SW / EN':'EN / SW';showToast(state.language==='sw'?'Lugha: Kiswahili':'Language: English');});
   window.addEventListener('keydown',e=>{
     if(e.key==='ArrowLeft'||e.key==='a')state.joystick.x=-1;

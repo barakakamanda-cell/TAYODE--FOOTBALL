@@ -47,6 +47,10 @@ assert.match(js, /state\.restartDelay-=dt/, 'AI restarts are taken automatically
 assert.match(js, /HALF_L-p\.root\.position\.z/, 'away AI shoots toward the correct goal');
 assert.match(js, /team===0\?HALF_L-1\.35:-HALF_L\+1\.35/, 'goalkeepers defend their own goal');
 assert.match(js, /const isOfficial=side===2/, 'referee kit is separated from club index so Simba SC keeps its kit');
-assert.match(js, /if\(mode==='cup'\|\|mode==='career'\)/, 'unfinished cup and career modes are not exposed as playable modes');
+assert.match(js, /function completeCareerMatch/, 'career mode records completed matches and progression');
+assert.match(js, /function updatePerformance/, 'live FPS monitor and adaptive quality are enabled');
+assert.match(js, /state.mode==='career'&&!state.resultSaved/, 'career results are saved at full time');
+assert.match(html, /id="careerSummary"/, 'career manager dashboard is present');
+assert.match(html, /id="fpsValue"/, 'FPS overlay is present');
 
 console.log('TAYODE FOOTBALL smoke checks passed: offline 3D bundle, UI wiring, 16 clubs, controls, restarts, AI and goalkeepers.');
