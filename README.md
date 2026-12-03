@@ -1,24 +1,31 @@
-# TAYODE FOOTBALL™ — BUILD 01.47
+# TAYODE FOOTBALL™ — BUILD 03.06.0 3D PRO
 
-Android-first / offline-first Alpha foundation.
+Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 
-## Target
+## Platform target
 - Android 9+ (API 28+)
-- Recommended RAM: 3 GB+
-- Alpha storage target: ~1.5–2.5 GB as content expands
-- Performance target: 30 FPS on supported Alpha devices
+- Android WebView with WebGL support
+- Three.js r187 bundled locally under `app/src/main/assets/vendor/three/`
+- No runtime CDN dependency for the 3D engine
+- Landscape Android presentation
+- Android SDK 35 / Java 17
 
 ## Included
-- Native Android Studio project
-- Offline launch screen
-- Quick Match shell
-- Teams & Players data layer
-- Local JSON player database
-- Settings/status panel
-- Version metadata: 0.1.47-alpha / build 147
+- Three.js WebGL stadium and pitch scene
+- Procedurally generated 3D player figures, team kits, goals, ball and stadium stands
+- Touch joystick and pass, shoot, cross, sprint, tackle, player-switch and restart controls
+- Three camera views
+- Match HUD, team selection and three tactical formations
+- Tanzania Premier League-inspired 16-club season-table foundation with local persistence
+- Friendly, league, cup and manager/career menu entries
+- Android APK CI workflow
 
-## Next engine integration
-The project is intentionally structured as the Alpha foundation. Match simulation, formations, tactics, stamina, AI decision-making, commentary, saves and full 3D assets can be integrated without changing the package identity.
+## Important development status
+This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. Player models and animations are procedural placeholders, not licensed real-player scans or motion-capture assets. Referee logic, complete Laws of the Game, goalkeeper saves, substitutions, full career progression, tournament brackets, commentary, multiplayer and rigorous device-performance testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
 
 ## Build
-Open the root folder in Android Studio and build the `app` module. A network connection may be required by Gradle on the first dependency download; the app itself is designed to operate offline after installation.
+GitHub Actions workflow: `.github/workflows/build-apk.yml`
+Build task: `gradle --no-daemon clean assembleDebug`
+Artifact: `TAYODE-FOOTBALL-2027-DEBUG-APK`
+
+Install the APK on a compatible Android device and test WebGL performance, touch controls, offline launch and saved league data before wider distribution.
