@@ -16,6 +16,8 @@ assert.match(js, /shared\.upperLeg/, 'player model includes upper-leg anatomy');
 assert.match(js, /shared\.lowerArm/, 'player model includes forearm anatomy');
 assert.match(js, /function addPlayerNumber/, 'player shirt number detail is generated');
 assert.match(js, /function disposePlayerModel/, 'player model resources are disposed between matches');
+assert.match(js, /const materials=new Set\(\),textures=new Set\(\),geometries=new Set\(\)/, 'player model materials and textures are disposed without duplicate releases');
+assert.match(js, /const groundShadow=new THREE\.Mesh/, 'players have ground contact shadows');
 assert.match(js, /const hairStyle=index%4/, 'player hairstyles vary by squad number');
 assert.match(js, /const glove=isKeeper\?trim:skin/, 'goalkeepers have distinct gloves');
 assert.match(js, /function animatePlayer/, 'player animation rig is present');

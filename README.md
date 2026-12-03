@@ -14,6 +14,7 @@ Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 - Three.js WebGL stadium and pitch scene
 - Higher-detail procedural player models with head/face details, varied skin/hair, club kit patterns, visible squad numbers, articulated shoulders/elbows/hips/knees/ankles and run/kick/celebration animation
 - Improved 3D crowd silhouettes and match presentation
+- Player ground-contact shadows and safe GPU texture/material cleanup between matches
 - Goalpost and crossbar collision, with goalkeeper save/dive reactions
 - Touch joystick and pass, shoot, cross, sprint, tackle, player-switch and restart controls
 - Three camera views
