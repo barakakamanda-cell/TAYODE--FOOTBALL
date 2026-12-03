@@ -408,8 +408,6 @@ function startMatch() {
   state.ball.mesh.position.set(0,.35,0);state.ball.velocity.set(0,0,0);state.ball.height=0;
   $('homeName').textContent=teams[state.homeTeam].short;
   $('awayName').textContent=teams[state.awayTeam].short;
-  $('homeFullName').textContent=teams[state.homeTeam].name;
-  $('awayFullName').textContent=teams[state.awayTeam].name;
   $('scoreValue').textContent='0 - 0';$('clockValue').textContent='00:00';
   $('competitionName').textContent=state.mode==='league'?'LIGI KUU TANZANIA':state.mode==='cup'?'KOMBE LA TAYODE':state.mode==='career'?'KOCHA MODE':'MECHI YA KIRAFIKI';
   $('menu').classList.add('hidden');$('leaguePanel').classList.add('hidden');
