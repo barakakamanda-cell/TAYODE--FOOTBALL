@@ -1015,12 +1015,14 @@ function init() {
   bindControls();
   try{
     bootEngine();
+    window.__TAYODE_FOOTBALL_READY=true;
     const ambientCamera=new THREE.PerspectiveCamera(43,window.innerWidth/window.innerHeight,.1,360);
     state.camera=ambientCamera;state.camera.position.set(0,88,112);state.camera.lookAt(0,0,0);
     state.ball.mesh.position.set(0,.35,0);
     state.lastFrame=performance.now();
     state.raf=requestAnimationFrame(loop);
   }catch(error){
+    window.__TAYODE_FOOTBALL_READY=false;
     $('webglWarning').classList.remove('hidden');
     console.error('TAYODE WebGL initialisation failed',error);
   }

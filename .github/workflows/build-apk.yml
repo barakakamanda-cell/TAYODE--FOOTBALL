@@ -48,6 +48,15 @@ jobs:
           node --check app/src/main/assets/game-3d.js
           node scripts/validate-game.mjs
 
+      - name: Install Playwright browser test dependency
+        run: npm install --no-save playwright
+
+      - name: Install Chromium for browser smoke tests
+        run: npx playwright install chromium --with-deps
+
+      - name: Run 3D browser gameplay smoke test
+        run: node scripts/browser-smoke.mjs
+
       - name: Build debug APK
         run: gradle --no-daemon clean assembleDebug --stacktrace
 
