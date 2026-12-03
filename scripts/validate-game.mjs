@@ -15,6 +15,14 @@ assert.ok(three.size > 500000, 'local Three.js module is present and non-empty')
 assert.ok(threeCore.size > 1000000, 'local Three.js core module is present and non-empty');
 assert.match(threeModuleText, /from '\.\/three\.core\.js'/, 'Three.js core dependency is linked locally');
 assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/LICENSE'), 'Three.js MIT license is bundled');
+assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/loaders/GLTFLoader.js'), 'local GLTFLoader is bundled');
+assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/utils/SkeletonUtils.js'), 'local skinned-model clone utility is bundled');
+assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/utils/BufferGeometryUtils.js'), 'GLTF geometry utility dependency is bundled');
+assert.match(js, /new GLTFLoader\(\)/, 'local GLB loader is enabled');
+assert.match(js, /new THREE\.AnimationMixer\(visual\)/, 'each GLB player gets an animation mixer');
+assert.match(js, /cloneSkinnedModel\(mocapTemplate\.scene\)/, 'skinned GLB model is cloned safely per player');
+assert.match(js, /mocap\/player\.glb/, 'game loads its offline humanoid mocap model');
+assert.match(js, /deviceMemory\|\|4\)<=3\?1\/30:1\/60/, 'animation mixers are throttled for low-memory Android');
 assert.match(js, /new THREE\.WebGLRenderer/, 'WebGL renderer is initialised');
 assert.match(js, /new THREE\.CylinderGeometry\(\.225,\.275,\.62,10,1,false\)/, 'player torso uses a shaped 3D jersey mesh');
 assert.match(js, /shared\.upperLeg/, 'player model includes upper-leg anatomy');
