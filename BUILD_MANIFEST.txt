@@ -22,5 +22,5 @@ Status:
 Playable 3D prototype / engineering foundation.
 Not yet a final commercial Football League-quality release.
 Requires device testing, improved licensed player models and animation,
-full football rules, goalkeeping, match AI, audio, career/cup completion
+full football rules, advanced goalkeeper AI, match AI, audio, career/cup completion
 and QA before public release.

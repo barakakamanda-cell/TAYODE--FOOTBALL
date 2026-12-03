@@ -1,4 +1,4 @@
-# TAYODE FOOTBALL™ — BUILD 03.06.0 3D PRO
+# TAYODE FOOTBALL™ — BUILD 03.07.0 3D PRO
 
 Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 
@@ -23,7 +23,7 @@ Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 - Android APK CI workflow
 
 ## Important development status
-This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. Player models and animations are procedural placeholders, not licensed real-player scans or motion-capture assets. Referee logic, complete Laws of the Game, goalkeeper saves, substitutions, full career progression, tournament brackets, commentary, multiplayer and rigorous device-performance testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
+This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. Player models and animations are procedural placeholders, not licensed real-player scans or motion-capture assets. Basic goalkeeper save reactions and goal-frame collisions are included; advanced goalkeeper AI, full referee logic and Laws of the Game, substitutions, career progression, tournament brackets, commentary, multiplayer and rigorous physical-device performance testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
 
 ## Automated checks
 The GitHub Actions workflow runs a JavaScript syntax check and a game-contract smoke test. These validate local engine linkage, UI selector consistency, club count and key match-flow rules before compiling the Android APK. They do not replace running the APK on physical Android devices.
