@@ -1,4 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
+import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
+import { clone as cloneSkinnedModel } from './vendor/three/utils/SkeletonUtils.js';
 
 'use strict';
 
@@ -35,6 +37,10 @@ const formations = {
   '4-3-3': [[0,47],[-23,29],[-8,31],[8,31],[23,29],[-17,8],[0,3],[17,8],[-22,-17],[0,-20],[22,-17]],
   '3-5-2': [[0,47],[-17,30],[0,32],[17,30],[-27,8],[-13,3],[0,8],[13,3],[27,8],[-10,-14],[10,-14]]
 };
+
+let mocapTemplate = null;
+let mocapLoadStarted = false;
+let mocapLoadFailed = false;
 
 const state = {
   mode:'friendly', homeTeam:0, awayTeam:1, formation:'4-4-2',
@@ -338,6 +344,81 @@ const shared={
 const sharedGeometrySet=new Set(Object.values(shared));
 const skinPalette=[0x6a3d27,0x845638,0x9b6946,0x4b2d20,0xb47c55,0x74452e];
 const hairPalette=[0x17100c,0x211711,0x33231a,0x3c2a20];
+function findMocapClip(clips, patterns) {
+  return clips.find(clip => patterns.some(pattern => pattern.test(clip.name)));
+}
+function setMocapAction(player, name, clip) {
+  if (!player.mixer || !clip || player.mocapClipName === name) return;
+  const next = player.mixer.clipAction(clip);
+  const previous = player.mocapAction;
+  next.reset();
+  next.enabled = true;
+  next.setEffectiveTimeScale(1);
+  next.setEffectiveWeight(1);
+  next.setLoop(name === 'pass' || name === 'celebrate' || name === 'save' ? THREE.LoopOnce : THREE.LoopRepeat, name === 'pass' || name === 'celebrate' || name === 'save' ? 1 : Infinity);
+  if (name === 'pass' || name === 'celebrate' || name === 'save') next.clampWhenFinished = true;
+  next.play();
+  if (previous) previous.fadeOut(.12);
+  next.fadeIn(.12);
+  player.mocapAction = next;
+  player.mocapClipName = name;
+}
+function attachMocapVisual(player) {
+  if (!mocapTemplate || player.mocapRoot) return;
+  const visual = cloneSkinnedModel(mocapTemplate.scene);
+  visual.name = 'TAYODE_MOCAP_PLAYER';
+  visual.traverse(object => {
+    if (object.isMesh) {
+      object.castShadow = false;
+      object.receiveShadow = false;
+      object.frustumCulled = true;
+    }
+  });
+  const bounds = new THREE.Box3().setFromObject(visual);
+  const height = Math.max(.001, bounds.max.y - bounds.min.y);
+  const scale = 1.78 / height;
+  visual.scale.setScalar(scale);
+  visual.position.y = -bounds.min.y * scale;
+  visual.rotation.y = Math.PI;
+  player.root.traverse(object => {
+    if (object.isMesh && object !== player.number && object !== player.groundShadow) object.visible = false;
+  });
+  player.root.add(visual);
+  player.mocapRoot = visual;
+  player.mixer = new THREE.AnimationMixer(visual);
+  player.mocapClips = mocapTemplate.animations;
+  player.mocapNames = {
+    idle: findMocapClip(player.mocapClips, [/idle/i, /stand/i, /rest/i]),
+    walk: findMocapClip(player.mocapClips, [/walk/i]),
+    run: findMocapClip(player.mocapClips, [/run/i, /jog/i]),
+    sprint: findMocapClip(player.mocapClips, [/sprint/i, /fast.?run/i]),
+    pass: findMocapClip(player.mocapClips, [/pass/i, /kick/i, /shoot/i, /shot/i]),
+    celebrate: findMocapClip(player.mocapClips, [/celebrat/i, /victory/i, /cheer/i, /dance/i]),
+    save: findMocapClip(player.mocapClips, [/goalkeeper.?dive/i, /keeper.?save/i, /dive/i])
+  };
+  setMocapAction(player, 'idle', player.mocapNames.idle || player.mocapNames.walk || player.mocapClips[0]);
+}
+function loadMocapPlayers() {
+  if (mocapLoadStarted || mocapLoadFailed) return;
+  mocapLoadStarted = true;
+  const loader = new GLTFLoader();
+  loader.load('./mocap/player.glb', gltf => {
+    const clips = Array.isArray(gltf.animations) ? gltf.animations : [];
+    const hasLocomotion = clips.some(clip => /idle|stand|rest|walk|run|jog/i.test(clip.name));
+    const hasSkinnedMesh = (() => { let found = false; gltf.scene.traverse(object => { if (object.isSkinnedMesh) found = true; }); return found; })();
+    if (!hasSkinnedMesh || !clips.length || !hasLocomotion) {
+      mocapLoadFailed = true;
+      console.warn('TAYODE mocap GLB must contain a skinned humanoid mesh and named locomotion clips. Procedural players remain active.');
+      return;
+    }
+    mocapTemplate = gltf;
+    [...state.players, ...state.officials].forEach(attachMocapVisual);
+    console.info('TAYODE mocap GLB ready:', clips.length, 'animation clips');
+  }, undefined, error => {
+    mocapLoadFailed = true;
+    console.info('TAYODE mocap/player.glb not installed yet; procedural animation fallback is active.');
+  });
+}
 function addPlayerNumber(root,index,team) {
   const c=document.createElement('canvas');c.width=64;c.height=64;
   const g=c.getContext('2d');
@@ -426,7 +507,9 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
     new THREE.CircleGeometry(.29,12),
     new THREE.MeshBasicMaterial({color:0x06100a,transparent:true,opacity:.27,depthWrite:false})
   );
+  groundShadow.userData.keepProcedural=true;
   groundShadow.rotation.x=-Math.PI/2;groundShadow.position.y=.025;root.add(groundShadow);
+  number.userData.keepProcedural=true;
   const sleeveTrim=[];
   for(const x of [-.245,.245]){
     const cuff=new THREE.Mesh(new THREE.TorusGeometry(.068,.012,4,10),trim);
@@ -474,9 +557,12 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
   label.position.set(0,2.18,0);label.scale.set(.62,.3,1);root.add(label);
   root.rotation.y=side===0?0:Math.PI;
   state.scene.add(root);
-  return {root,team:side,index,legs,arms,base:new THREE.Vector3(),speed:0,
-    phase:Math.random()*TAU,stamina:100,keeper:isKeeper,label,number,homeColor,
-    kickTimer:0,celebration:0,saveTimer:0};
+  const player={root,team:side,index,legs,arms,base:new THREE.Vector3(),speed:0,
+    phase:Math.random()*TAU,stamina:100,keeper:isKeeper,label,number,groundShadow,homeColor,
+    kickTimer:0,celebration:0,saveTimer:0,mixer:null,mocapRoot:null,mocapAction:null,mocapClipName:'',mocapAccumulator:0};
+  loadMocapPlayers();
+  if(mocapTemplate)attachMocapVisual(player);
+  return player;
 }
 function createBall() {
   const group=new THREE.Group();
@@ -646,6 +732,20 @@ function movePlayerTo(p,target,dt,maxSpeed=7.6) {
 }
 function animatePlayer(p,dt) {
   p.phase+=dt*(5+p.speed*.56);
+  if(p.mixer && p.mocapRoot){
+    const moving=p.speed>7.5?'sprint':p.speed>1.2?(p.speed>5.5?'run':'walk'):'idle';
+    const desired=p.saveTimer>0?'save':p.celebration>0?'celebrate':p.kickTimer>0?'pass':moving;
+    const clip=p.mocapNames[desired] || (moving==='sprint'?p.mocapNames.run:null) || p.mocapNames[moving] || p.mocapNames.idle;
+    if(clip)setMocapAction(p,desired,clip);
+    p.kickTimer=Math.max(0,p.kickTimer-dt);
+    p.celebration=Math.max(0,p.celebration-dt);
+    p.saveTimer=Math.max(0,p.saveTimer-dt);
+    p.root.position.y=0;p.root.rotation.z=0;
+    p.mocapAccumulator+=dt;
+    const interval=(navigator.deviceMemory||4)<=3?1/30:1/60;
+    if(p.mocapAccumulator>=interval){p.mixer.update(p.mocapAccumulator);p.mocapAccumulator=0;}
+    return;
+  }
   const run=THREE.MathUtils.clamp(p.speed/5.4,0,1);
   const swing=Math.sin(p.phase)*run*.74;
   for(let i=0;i<2;i++){
@@ -964,7 +1064,7 @@ function updateCamera(dt) {
   state.camera.lookAt(targetLook);
 }
 
-function updatePerformance(dt){if(!state.performance)state.performance={frames:0,elapsed:0,fps:0,slow:0};const p=state.performance;p.frames++;p.elapsed+=dt;if(p.elapsed>=.6){p.fps=Math.round(p.frames/p.elapsed);p.frames=0;p.elapsed=0;$('fpsValue').textContent=p.fps+' FPS';$('fpsValue').classList.toggle('fps-low',p.fps<25);if(p.fps<24)p.slow++;else p.slow=Math.max(0,p.slow-1);if(p.slow>=3&&state.renderer){const ratio=Math.max(.75,state.renderer.getPixelRatio()-.12);if(ratio<state.renderer.getPixelRatio()){state.renderer.setPixelRatio(ratio);state.renderer.setSize(innerWidth,innerHeight,false);showToast('FPS MODE: GRAPHICS ZIMEPUNGUZWA');}p.slow=0;}else if(p.fps>=52&&state.renderer&&(navigator.deviceMemory||4)>3){const ratio=Math.min(Math.min(devicePixelRatio||1,1.45),state.renderer.getPixelRatio()+.04);if(ratio>state.renderer.getPixelRatio()){state.renderer.setPixelRatio(ratio);state.renderer.setSize(innerWidth,innerHeight,false);}}}}
+function updatePerformance(dt){if(!state.performance)state.performance={frames:0,elapsed:0,fps:0,slow:0};const p=state.performance;p.frames++;p.elapsed+=dt;if(p.elapsed>=.6){p.fps=Math.round(p.frames/p.elapsed);p.frames=0;p.elapsed=0;$('fpsValue').textContent=p.fps+' FPS';$('fpsValue').classList.toggle('fps-low',p.fps<25);if(p.fps<24)p.slow++;else p.slow=Math.max(0,p.slow-1);if(p.slow>=3&&state.renderer){const ratio=Math.max(.65,state.renderer.getPixelRatio()-.12);if(ratio<state.renderer.getPixelRatio()){state.renderer.setPixelRatio(ratio);state.renderer.setSize(innerWidth,innerHeight,false);showToast('FPS MODE: GRAPHICS ZIMEPUNGUZWA');}p.slow=0;}else if(p.fps>=52&&state.renderer&&(navigator.deviceMemory||4)>3){const ratio=Math.min(Math.min(devicePixelRatio||1,1.45),state.renderer.getPixelRatio()+.04);if(ratio>state.renderer.getPixelRatio()){state.renderer.setPixelRatio(ratio);state.renderer.setSize(innerWidth,innerHeight,false);}}}}
 function loop(now) {
   state.raf=requestAnimationFrame(loop);
   const rawDt=Math.max(0,(now-state.lastFrame)/1000);const dt=Math.min(.045,rawDt);state.lastFrame=now;updatePerformance(rawDt);
