@@ -38,6 +38,9 @@ jobs:
           test -f app/src/main/java/com/tayode/football/MainActivity.kt
           test -f app/src/main/assets/index.html
 
+      - name: Validate bundled 3D game JavaScript
+        run: node --check app/src/main/assets/game-3d.js
+
       - name: Build debug APK
         run: gradle --no-daemon clean assembleDebug --stacktrace
 
