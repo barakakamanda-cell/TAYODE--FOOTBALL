@@ -23,6 +23,9 @@ Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 ## Important development status
 This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. Player models and animations are procedural placeholders, not licensed real-player scans or motion-capture assets. Referee logic, complete Laws of the Game, goalkeeper saves, substitutions, full career progression, tournament brackets, commentary, multiplayer and rigorous device-performance testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
 
+## Automated checks
+The GitHub Actions workflow runs a JavaScript syntax check and a game-contract smoke test. These validate local engine linkage, UI selector consistency, club count and key match-flow rules before compiling the Android APK. They do not replace running the APK on physical Android devices.
+
 ## Build
 GitHub Actions workflow: `.github/workflows/build-apk.yml`
 Build task: `gradle --no-daemon clean assembleDebug`

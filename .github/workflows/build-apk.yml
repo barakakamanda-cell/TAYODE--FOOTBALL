@@ -38,8 +38,15 @@ jobs:
           test -f app/src/main/java/com/tayode/football/MainActivity.kt
           test -f app/src/main/assets/index.html
 
+      - name: Set up Node.js for game validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Validate bundled 3D game JavaScript
-        run: node --check app/src/main/assets/game-3d.js
+        run: |
+          node --check app/src/main/assets/game-3d.js
+          node scripts/validate-game.mjs
 
       - name: Build debug APK
         run: gradle --no-daemon clean assembleDebug --stacktrace
