@@ -244,23 +244,27 @@ function buildStands(scene) {
   }
 }
 function buildGoal(scene,zSign) {
-  const z=zSign*52.5, postMat=makeMat(0xf4f5f6,.25,.2);
+  const z=zSign*52.5,postMat=makeMat(0xf4f5f6,.24,.22);
   for(const x of [-GOAL_W/2,GOAL_W/2]){
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,GOAL_H,8),postMat);
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,GOAL_H,10),postMat);
     post.position.set(x,GOAL_H/2,z);scene.add(post);
   }
   addBox(scene,0,GOAL_H,z,GOAL_W+.25,.22,.22,postMat);
-  const netMat=new THREE.LineBasicMaterial({color:0xd9e4ed,transparent:true,opacity:.48});
-  const back=z+zSign*3.1;
-  for(let x=-GOAL_W/2;x<=GOAL_W/2+.01;x+=1.2){
-    addLine(scene,x,z,x,0.06,netMat,0.1);
-    addLine(scene,x,z+zSign*3.1,x,0.06,netMat,0.1);
-    const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,0.06,z),new THREE.Vector3(x,GOAL_H,back)]);
-    scene.add(new THREE.Line(g,netMat));
+  const netMat=new THREE.LineBasicMaterial({color:0xe6edf4,transparent:true,opacity:.62});
+  const back=z+zSign*3.1,points=[];
+  const add=(a,b)=>{points.push(new THREE.Vector3(a[0],a[1],a[2]),new THREE.Vector3(b[0],b[1],b[2]));};
+  for(let x=-GOAL_W/2;x<=GOAL_W/2+.01;x+=.65){
+    add([x,.07,z],[x,.07,back]);
+    add([x,.07,back],[x,GOAL_H,back]);
+    add([x,GOAL_H,back],[x,GOAL_H,z]);
   }
-  for(let y=.4;y<GOAL_H;y+=.45){
-    addLine(scene,-GOAL_W/2,z+zSign*3.1,GOAL_W/2,z+zSign*3.1,netMat,y);
+  for(let y=.35;y<GOAL_H;y+=.42){
+    add([-GOAL_W/2,y,z],[-GOAL_W/2,y,back]);
+    add([GOAL_W/2,y,z],[GOAL_W/2,y,back]);
+    add([-GOAL_W/2,y,back],[GOAL_W/2,y,back]);
   }
+  const netGeo=new THREE.BufferGeometry().setFromPoints(points);
+  scene.add(new THREE.LineSegments(netGeo,netMat));
   addBox(scene,0,.035,zSign*55.5,GOAL_W+3,.05,6,makeMat(0x0d2430));
 }
 function buildStadium() {
@@ -442,15 +446,20 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
 }
 function createBall() {
   const group=new THREE.Group();
-  const white=makeMat(0xf5f5f1,.35),black=makeMat(0x13181d,.55);
-  const core=new THREE.Mesh(new THREE.SphereGeometry(.34,18,14),white);group.add(core);
-  for(let i=0;i<12;i++){
-    const a=i/12*TAU;
-    const patch=new THREE.Mesh(new THREE.DodecahedronGeometry(.095,0),black);
-    patch.position.set(Math.cos(a)*.26,Math.sin(a*2)*.18,Math.sin(a)*.26);group.add(patch);
+  const white=makeMat(0xf8f8f4,.34),black=makeMat(0x15191e,.5);
+  const core=new THREE.Mesh(new THREE.SphereGeometry(.34,24,18),white);group.add(core);
+  const patches=12,goldenAngle=Math.PI*(3-Math.sqrt(5));
+  for(let i=0;i<patches;i++){
+    const y=1-(i/(patches-1))*2;
+    const radius=Math.sqrt(1-y*y),theta=goldenAngle*i;
+    const normal=new THREE.Vector3(Math.cos(theta)*radius,y,Math.sin(theta)*radius).normalize();
+    const patch=new THREE.Mesh(new THREE.CircleGeometry(.075,5),black);
+    patch.position.copy(normal).multiplyScalar(.337);
+    patch.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+    group.add(patch);
   }
   group.position.set(0,.35,0);state.scene.add(group);
-  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.48,16),new THREE.MeshBasicMaterial({color:0x07130b,transparent:true,opacity:.25,depthWrite:false}));
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.48,20),new THREE.MeshBasicMaterial({color:0x07130b,transparent:true,opacity:.25,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.035;state.scene.add(shadow);
   return {mesh:group,shadow,velocity:new THREE.Vector3(),height:0,spin:new THREE.Vector3(),lastOwner:0};
 }
