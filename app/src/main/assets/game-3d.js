@@ -442,7 +442,7 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
   state.scene.add(root);
   return {root,team:side,index,legs,arms,base:new THREE.Vector3(),speed:0,
     phase:Math.random()*TAU,stamina:100,keeper:isKeeper,label,number,homeColor,
-    kickTimer:0,celebration:0};
+    kickTimer:0,celebration:0,saveTimer:0};
 }
 function createBall() {
   const group=new THREE.Group();
@@ -619,6 +619,16 @@ function animatePlayer(p,dt) {
     p.arms[0].shoulder.rotation.z=-.85-cheer;
     p.arms[1].shoulder.rotation.z=.85+cheer;
   }
+  if(p.saveTimer>0){
+    p.saveTimer=Math.max(0,p.saveTimer-dt);
+    const dive=p.saveTimer/.62;
+    p.root.rotation.z=.68*dive;
+    p.root.rotation.x=-.12*dive;
+    p.arms[0].shoulder.rotation.z=-1.05*dive;
+    p.arms[1].shoulder.rotation.z=1.05*dive;
+    p.legs[0].hip.rotation.x=-.55*dive;
+    p.legs[1].hip.rotation.x=.45*dive;
+  }
 }
 function updatePlayers(dt) {
   const ballPos=state.ball.mesh.position;
@@ -759,6 +769,31 @@ function aiThink(dt) {
     if(near.index>=0 && near.distance<7.5)state.active=near.index;
   }
 }
+function collideGoalFrame(ball) {
+  const pos=ball.mesh.position;
+  for(const sign of [-1,1]){
+    const z=sign*HALF_L;
+    for(const x of [-GOAL_W/2,GOAL_W/2]){
+      const dx=pos.x-x,dz=pos.z-z;
+      const distance=Math.hypot(dx,dz);
+      if(distance<.48 && pos.y<GOAL_H+.18 && pos.y>.04){
+        const safeDistance=Math.max(.001,distance),nx=dx/safeDistance,nz=dz/safeDistance;
+        const dot=ball.velocity.x*nx+ball.velocity.z*nz;
+        if(dot<0){ball.velocity.x-=1.65*dot*nx;ball.velocity.z-=1.65*dot*nz;}
+        pos.x=x+nx*.49;pos.z=z+nz*.49;
+        showToast('NGUZO! · POST',850);
+        return true;
+      }
+    }
+    if(Math.abs(pos.z-z)<.42 && Math.abs(pos.x)<GOAL_W/2 && Math.abs(pos.y-GOAL_H)<.43){
+      ball.velocity.y=Math.abs(ball.velocity.y)*.68+1.1;
+      pos.y=GOAL_H+.38;
+      showToast('CROSSBAR!',900);
+      return true;
+    }
+  }
+  return false;
+}
 function handleBall(dt) {
   const ball=state.ball, pos=ball.mesh.position;
   if(Number.isInteger(state.owner)){
@@ -779,6 +814,7 @@ function handleBall(dt) {
         const distance=Math.hypot(keeper.root.position.x-pos.x,keeper.root.position.z-pos.z);
         if(distance<1.8 && pos.y<GOAL_H+.35){
           state.owner=keeperIndex;state.lastTouch=keeper.team;
+          keeper.saveTimer=.62;
           ball.velocity.set(0,0,0);ball.height=.35;
           showToast(keeper.team===0?'KIPA AMEOKOA!':'GREAT GOALKEEPER SAVE!',1200);
           break;
@@ -790,6 +826,7 @@ function handleBall(dt) {
   ball.shadow.position.set(pos.x,.035,pos.z);
   ball.shadow.scale.setScalar(1+Math.max(0,pos.y-.35)*.12);
   if(Number.isInteger(state.owner))return;
+  collideGoalFrame(ball);
   if(pos.z<-HALF_L && Math.abs(pos.x)<GOAL_W/2 && pos.y<GOAL_H){
     scoreGoal(0);return;
   }
