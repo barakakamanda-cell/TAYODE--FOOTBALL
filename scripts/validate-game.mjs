@@ -25,5 +25,7 @@ assert.match(js, /restartBall\('corner',attackingTeam/, 'corners go to attacking
 assert.match(js, /state\.restartDelay-=dt/, 'AI restarts are taken automatically');
 assert.match(js, /HALF_L-p\.root\.position\.z/, 'away AI shoots toward the correct goal');
 assert.match(js, /team===0\?HALF_L-1\.35:-HALF_L\+1\.35/, 'goalkeepers defend their own goal');
+assert.match(js, /const isOfficial=side===2/, 'referee kit is separated from club index so Simba SC keeps its kit');
+assert.match(js, /if\(mode==='cup'\|\|mode==='career'\)/, 'unfinished cup and career modes are not exposed as playable modes');
 
 console.log('TAYODE FOOTBALL smoke checks passed: offline 3D bundle, UI wiring, 16 clubs, controls, restarts, AI and goalkeepers.');

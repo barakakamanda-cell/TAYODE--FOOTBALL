@@ -17,7 +17,7 @@ Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 - Three camera views
 - Match HUD, team selection and three tactical formations
 - Tanzania Premier League-inspired 16-club season-table foundation with local persistence
-- Friendly, league, cup and manager/career menu entries
+- Playable friendly and league modes; cup and manager/career entries are visibly marked as in development
 - Android APK CI workflow
 
 ## Important development status

@@ -122,6 +122,10 @@ function showMenu() {
   $('leaguePanel').classList.add('hidden');
 }
 function setMode(mode) {
+  if(mode==='cup'||mode==='career'){
+    showToast(mode==='cup'?'KOMBE LA TAYODE LINAANDALIWA':'KOCHA MODE INAANDALIWA',2600);
+    return;
+  }
   state.mode=mode;
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.mode===mode));
   const names={friendly:'MECHI YA KIRAFIKI',league:'LIGI KUU TANZANIA',cup:'KOMBE LA TAYODE',career:'KAZI YA KOCHA'};
@@ -297,12 +301,13 @@ const shared={
   eye:new THREE.SphereGeometry(.025,6,5)
 };
 function createPlayer(teamId,index,homeColor=null,side=teamId) {
-  const team=teamId===2?{color:0x171b22,trim:0xf5f5f5,keeper:0x171b22}:teams[teamId];
+  const isOfficial=side===2;
+  const team=isOfficial?{color:0x171b22,trim:0xf5f5f5,keeper:0x171b22}:teams[teamId];
   const root=new THREE.Group();
   const isKeeper=index===0;
   const shirtColor=isKeeper?team.keeper:team.color;
-  const shirt=makeMat(shirtColor,.68), trim=makeMat(team.trim,.68), skin=makeMat([0x6a3d27,0x845638,0x9b6946,0x4b2d20][index%4]), shorts=makeMat(teamId===2?0x171b22:team.color);
-  const socks=makeMat(teamId===2?0xeeeeee:team.trim), boots=makeMat(0x101419,.42,.16);
+  const shirt=makeMat(shirtColor,.68), trim=makeMat(team.trim,.68), skin=makeMat([0x6a3d27,0x845638,0x9b6946,0x4b2d20][index%4]), shorts=makeMat(isOfficial?0x171b22:team.color);
+  const socks=makeMat(isOfficial?0xeeeeee:team.trim), boots=makeMat(0x101419,.42,.16);
   const torso=new THREE.Mesh(shared.torso,shirt);torso.position.y=1.12;root.add(torso);
   const collar=new THREE.Mesh(new THREE.TorusGeometry(.105,.025,5,12),trim);collar.rotation.x=Math.PI/2;collar.position.set(0,1.39,-.02);root.add(collar);
   const shortMesh=new THREE.Mesh(shared.shorts,shorts);shortMesh.position.y=.73;root.add(shortMesh);
@@ -326,7 +331,7 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
     const hand=new THREE.Mesh(new THREE.SphereGeometry(.07,7,6),skin);hand.position.set(side*.035,-.4,-.01);arm.add(hand);
     arms.push(arm);
   }
-  const label=canvasLabel(index===0?'GK':index,teamId===0?'#f4c542':'#ffffff');
+  const label=canvasLabel(index===0?'GK':index,side===0?'#f4c542':'#ffffff');
   label.position.set(0,2.14,0);label.scale.set(.65,.32,1);root.add(label);
   root.rotation.y=side===0?0:Math.PI;
   state.scene.add(root);
