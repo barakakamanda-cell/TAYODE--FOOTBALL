@@ -18,6 +18,10 @@ assert.match(js, /function addPlayerNumber/, 'player shirt number detail is gene
 assert.match(js, /function animatePlayer/, 'player animation rig is present');
 assert.match(js, /p\.kickTimer/, 'player kick animation is triggered');
 assert.match(js, /crowdHeads=new THREE\.InstancedMesh/, 'stadium crowd has human-like head silhouettes');
+assert.match(js, /function collideGoalFrame/, 'goal frame collisions are simulated');
+assert.match(js, /new THREE\.LineSegments\(netGeo,netMat\)/, 'goal net has 3D line geometry');
+assert.match(js, /goldenAngle=Math\.PI/, 'football surface has distributed panel geometry');
+assert.match(js, /keeper\.saveTimer=\.62/, 'goalkeeper save triggers a diving animation');
 
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 const selectors = [...js.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]);
