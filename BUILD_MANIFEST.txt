@@ -1,17 +1,26 @@
 TAYODE FOOTBALL™
-BUILD 01.47
-Android Alpha Specification / Core Gameplay & Match Engine foundation
+BUILD 03.06.0 — 3D PRO FOUNDATION
 
 Application ID: com.tayode.football
-Version: 0.1.47-alpha
-Version code: 147
+Version name: 3.06.0
+Version code: 306
 Min SDK: 28 (Android 9)
 Target SDK: 35
-Offline-first: YES
-Architecture: Native Android / Kotlin
+Offline-first: YES (bundled Three.js engine and game assets)
+Rendering: Three.js r187 / WebGL through Android WebView
+Language direction: Kiswahili-first, English toggle foundation
 
-Package contents:
-- Android Studio project
-- Local team/player JSON database
-- Alpha UI shell
-- Build documentation
+Included:
+- Local Three.js module
+- 3D pitch, stadium stands, goals, ball and procedural player models
+- Touch match controls and three camera views
+- Friendly match and Tanzania 16-club league-table foundation
+- Local season table persistence
+- Android Gradle / GitHub Actions APK build
+
+Status:
+Playable 3D prototype / engineering foundation.
+Not yet a final commercial Football League-quality release.
+Requires device testing, improved licensed player models and animation,
+full football rules, goalkeeping, match AI, audio, career/cup completion
+and QA before public release.
