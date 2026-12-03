@@ -1,9 +1,9 @@
 TAYODE FOOTBALL™
-BUILD 03.06.0 — 3D PRO FOUNDATION
+BUILD 03.07.0 — 3D PLAYER MODEL UPDATE
 
 Application ID: com.tayode.football
-Version name: 3.06.0
-Version code: 306
+Version name: 3.07.0
+Version code: 307
 Min SDK: 28 (Android 9)
 Target SDK: 35
 Offline-first: YES (bundled Three.js engine and game assets)
@@ -12,7 +12,7 @@ Language direction: Kiswahili-first, English toggle foundation
 
 Included:
 - Local Three.js module
-- 3D pitch, stadium stands, goals, ball and procedural player models
+- 3D pitch, stadium stands, goals, ball and more detailed procedural human player models with articulated limb animation
 - Touch match controls and three camera views
 - Friendly match and Tanzania 16-club league-table foundation
 - Local season table persistence

@@ -10,8 +10,8 @@ android {
         applicationId 'com.tayode.football'
         minSdk 28
         targetSdk 35
-        versionCode 306
-        versionName '3.06.0'
+        versionCode 307
+        versionName '3.07.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

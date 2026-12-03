@@ -11,6 +11,13 @@ assert.match(html, /<script type="module" src="\.\/game-3d\.js"><\/script>/, 'lo
 assert.match(js, /from '\.\/vendor\/three\/three\.module\.js'/, 'Three.js is imported locally');
 assert.ok(three.size > 500000, 'local Three.js bundle is present and non-empty');
 assert.match(js, /new THREE\.WebGLRenderer/, 'WebGL renderer is initialised');
+assert.match(js, /new THREE\.CylinderGeometry\(\.225,\.275,\.62,10,1,false\)/, 'player torso uses a shaped 3D jersey mesh');
+assert.match(js, /shared\.upperLeg/, 'player model includes upper-leg anatomy');
+assert.match(js, /shared\.lowerArm/, 'player model includes forearm anatomy');
+assert.match(js, /function addPlayerNumber/, 'player shirt number detail is generated');
+assert.match(js, /function animatePlayer/, 'player animation rig is present');
+assert.match(js, /p\.kickTimer/, 'player kick animation is triggered');
+assert.match(js, /crowdHeads=new THREE\.InstancedMesh/, 'stadium crowd has human-like head silhouettes');
 
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 const selectors = [...js.matchAll(/\$\('([^']+)'\)/g)].map(m => m[1]);
