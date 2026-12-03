@@ -326,6 +326,7 @@ const shared={
   eye:new THREE.SphereGeometry(.027,7,6),
   iris:new THREE.SphereGeometry(.014,6,5)
 };
+const sharedGeometrySet=new Set(Object.values(shared));
 const skinPalette=[0x6a3d27,0x845638,0x9b6946,0x4b2d20,0xb47c55,0x74452e];
 const hairPalette=[0x17100c,0x211711,0x33231a,0x3c2a20];
 function addPlayerNumber(root,index,team) {
@@ -367,8 +368,18 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.065,.078,.15,9),skin);
   neck.position.y=1.51;root.add(neck);
   const head=new THREE.Mesh(shared.head,skin);head.position.set(0,1.72,-.012);root.add(head);
+  const hairStyle=index%4;
   const hair=new THREE.Mesh(new THREE.SphereGeometry(.184,10,8,0,TAU,0,Math.PI*.51),hairMat);
-  hair.position.set(0,1.765,.008);root.add(hair);
+  hair.position.set(0,1.765,.008);
+  hair.scale.set(hairStyle===1?1.12:hairStyle===2?.94:1,hairStyle===1?1.16:.92,hairStyle===3?1.12:1);
+  root.add(hair);
+  if(hairStyle===1){
+    const curls=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),hairMat);
+    curls.position.set(0,1.84,.01);curls.scale.set(1.15,.72,1.08);root.add(curls);
+  } else if(hairStyle===3){
+    const crest=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.23),hairMat);
+    crest.position.set(0,1.87,.015);root.add(crest);
+  }
   for(const x of [-.181,.181]){
     const ear=new THREE.Mesh(new THREE.SphereGeometry(.044,7,6),skin);
     ear.position.set(x,1.71,-.005);root.add(ear);
@@ -428,7 +439,16 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
     const elbow=new THREE.Mesh(shared.elbow,skin);elbow.position.y=-.265;shoulder.add(elbow);
     const forearm=new THREE.Group();forearm.position.y=-.275;shoulder.add(forearm);
     const lowerArm=new THREE.Mesh(shared.lowerArm,skin);lowerArm.position.y=-.105;forearm.add(lowerArm);
-    const hand=new THREE.Mesh(shared.hand,skin);hand.position.y=-.22;forearm.add(hand);
+    const glove=isKeeper?trim:skin;
+    const hand=new THREE.Mesh(shared.hand,glove);hand.position.y=-.22;forearm.add(hand);
+    if(isKeeper){
+      const gloveCuff=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.065,8),trim);
+      gloveCuff.position.y=-.18;forearm.add(gloveCuff);
+    }
+    if(index===9 && x===-1 && !isOfficial){
+      const captainBand=new THREE.Mesh(new THREE.CylinderGeometry(.079,.079,.055,9),trim);
+      captainBand.position.set(0,-.045,0);shoulder.add(captainBand);
+    }
     arms.push({shoulder,forearm,side:x});
   }
 
@@ -463,9 +483,22 @@ function createBall() {
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.035;state.scene.add(shadow);
   return {mesh:group,shadow,velocity:new THREE.Vector3(),height:0,spin:new THREE.Vector3(),lastOwner:0};
 }
+function disposePlayerModel(player) {
+  player.root.traverse(object=>{
+    if(object.geometry && !sharedGeometrySet.has(object.geometry))object.geometry.dispose();
+    if(object.material){
+      const list=Array.isArray(object.material)?object.material:[object.material];
+      for(const material of list){
+        if(material.map)material.map.dispose();
+        material.dispose();
+      }
+    }
+  });
+  state.scene.remove(player.root);
+}
 function createTeamsOnPitch() {
-  state.players.forEach(p=>state.scene.remove(p.root));
-  state.players=[];state.officials.forEach(p=>state.scene.remove(p.root));state.officials=[];
+  state.players.forEach(disposePlayerModel);
+  state.players=[];state.officials.forEach(disposePlayerModel);state.officials=[];
   const shape=formations[state.formation];
   for(let t=0;t<2;t++){
     for(let i=0;i<11;i++){
