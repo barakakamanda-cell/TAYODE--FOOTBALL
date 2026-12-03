@@ -15,6 +15,9 @@ assert.match(js, /new THREE\.CylinderGeometry\(\.225,\.275,\.62,10,1,false\)/, '
 assert.match(js, /shared\.upperLeg/, 'player model includes upper-leg anatomy');
 assert.match(js, /shared\.lowerArm/, 'player model includes forearm anatomy');
 assert.match(js, /function addPlayerNumber/, 'player shirt number detail is generated');
+assert.match(js, /function disposePlayerModel/, 'player model resources are disposed between matches');
+assert.match(js, /const hairStyle=index%4/, 'player hairstyles vary by squad number');
+assert.match(js, /const glove=isKeeper\?trim:skin/, 'goalkeepers have distinct gloves');
 assert.match(js, /function animatePlayer/, 'player animation rig is present');
 assert.match(js, /p\.kickTimer/, 'player kick animation is triggered');
 assert.match(js, /crowdHeads=new THREE\.InstancedMesh/, 'stadium crowd has human-like head silhouettes');
