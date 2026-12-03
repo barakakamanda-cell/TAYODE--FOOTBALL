@@ -413,6 +413,11 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
     chestMark.position.set(.13,1.32,-.225);root.add(chestMark);
   }
   const number=addPlayerNumber(root,index,team);
+  const groundShadow=new THREE.Mesh(
+    new THREE.CircleGeometry(.29,12),
+    new THREE.MeshBasicMaterial({color:0x06100a,transparent:true,opacity:.27,depthWrite:false})
+  );
+  groundShadow.rotation.x=-Math.PI/2;groundShadow.position.y=.025;root.add(groundShadow);
   const sleeveTrim=[];
   for(const x of [-.245,.245]){
     const cuff=new THREE.Mesh(new THREE.TorusGeometry(.068,.012,4,10),trim);
@@ -484,16 +489,21 @@ function createBall() {
   return {mesh:group,shadow,velocity:new THREE.Vector3(),height:0,spin:new THREE.Vector3(),lastOwner:0};
 }
 function disposePlayerModel(player) {
+  const materials=new Set(),textures=new Set(),geometries=new Set();
   player.root.traverse(object=>{
-    if(object.geometry && !sharedGeometrySet.has(object.geometry))object.geometry.dispose();
+    if(object.geometry && !sharedGeometrySet.has(object.geometry) && !geometries.has(object.geometry)){
+      geometries.add(object.geometry);object.geometry.dispose();
+    }
     if(object.material){
       const list=Array.isArray(object.material)?object.material:[object.material];
-      for(const material of list){
-        if(material.map)material.map.dispose();
-        material.dispose();
-      }
+      list.forEach(material=>materials.add(material));
     }
   });
+  materials.forEach(material=>{
+    if(material.map)textures.add(material.map);
+    material.dispose();
+  });
+  textures.forEach(texture=>texture.dispose());
   state.scene.remove(player.root);
 }
 function createTeamsOnPitch() {
