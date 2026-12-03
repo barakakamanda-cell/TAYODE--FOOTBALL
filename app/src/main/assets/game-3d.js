@@ -279,7 +279,6 @@ function buildStadium() {
     for(let i=0;i<=40;i++){const a=Math.PI*(.1+.8*i/40);arcPoints.push(new THREE.Vector3(Math.cos(a)*9.15,.06,z-sign*11+Math.sin(a)*9.15));}
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPoints),white));
   }
-  buildStands(scene);
 }
 function canvasLabel(text,color) {
   const c=document.createElement('canvas');c.width=128;c.height=64;
@@ -297,7 +296,7 @@ const shared={
   boot:new THREE.BoxGeometry(.16,.12,.28),
   eye:new THREE.SphereGeometry(.025,6,5)
 };
-function createPlayer(teamId,index,homeColor=null) {
+function createPlayer(teamId,index,homeColor=null,side=teamId) {
   const team=teamId===2?{color:0x171b22,trim:0xf5f5f5,keeper:0x171b22}:teams[teamId];
   const root=new THREE.Group();
   const isKeeper=index===0;
@@ -329,9 +328,9 @@ function createPlayer(teamId,index,homeColor=null) {
   }
   const label=canvasLabel(index===0?'GK':index,teamId===0?'#f4c542':'#ffffff');
   label.position.set(0,2.14,0);label.scale.set(.65,.32,1);root.add(label);
-  root.rotation.y=teamId===0?0:Math.PI;
+  root.rotation.y=side===0?0:Math.PI;
   state.scene.add(root);
-  return {root,team:teamId,index,legs,arms,base:new THREE.Vector3(),speed:0,phase:Math.random()*TAU,stamina:100,keeper:isKeeper,label,homeColor};
+  return {root,team:side,index,legs,arms,base:new THREE.Vector3(),speed:0,phase:Math.random()*TAU,stamina:100,keeper:isKeeper,label,homeColor};
 }
 function createBall() {
   const group=new THREE.Group();
@@ -353,16 +352,16 @@ function createTeamsOnPitch() {
   const shape=formations[state.formation];
   for(let t=0;t<2;t++){
     for(let i=0;i<11;i++){
-      const p=createPlayer(t===0?state.homeTeam:state.awayTeam,i);
+      const p=createPlayer(t===0?state.homeTeam:state.awayTeam,i,null,t);
       const [x,z]=shape[i];
       p.base.set(t===0?x:-x,0,t===0?z:-z);
       p.root.position.set(p.base.x,0,p.base.z);
       state.players.push(p);
     }
   }
-  const ref=createPlayer(2,12);ref.root.scale.set(.88,.96,.88);ref.root.position.set(0,0,5);ref.root.rotation.y=Math.PI*.5;state.officials.push(ref);
+  const ref=createPlayer(2,12,null,2);ref.root.scale.set(.88,.96,.88);ref.root.position.set(0,0,5);ref.root.rotation.y=Math.PI*.5;state.officials.push(ref);
   for(const sign of [-1,1]){
-    const l=createPlayer(2,13);l.root.scale.set(.68,.75,.68);l.root.position.set(sign*34,0,sign*-2);l.root.rotation.y=sign<0?Math.PI/2:-Math.PI/2;state.officials.push(l);
+    const l=createPlayer(2,13,null,2);l.root.scale.set(.68,.75,.68);l.root.position.set(sign*34,0,sign*-2);l.root.rotation.y=sign<0?Math.PI/2:-Math.PI/2;state.officials.push(l);
   }
   state.active=9;state.owner=9;state.lastTouch=0;
 }
