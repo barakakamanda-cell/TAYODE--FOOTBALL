@@ -5,7 +5,7 @@ Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 ## Platform target
 - Android 9+ (API 28+)
 - Android WebView with WebGL support
-- Three.js r187 bundled locally under `app/src/main/assets/vendor/three/`
+- Three.js r187 module and core bundled locally under `app/src/main/assets/vendor/three/`, with the upstream MIT license included
 - No runtime CDN dependency for the 3D engine
 - Landscape Android presentation
 - Android SDK 35 / Java 17

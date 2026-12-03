@@ -5,11 +5,16 @@ const root = process.cwd();
 const html = fs.readFileSync(root + '/app/src/main/assets/index.html', 'utf8');
 const js = fs.readFileSync(root + '/app/src/main/assets/game-3d.js', 'utf8');
 const three = fs.statSync(root + '/app/src/main/assets/vendor/three/three.module.js');
+const threeCore = fs.statSync(root + '/app/src/main/assets/vendor/three/three.core.js');
+const threeModuleText = fs.readFileSync(root + '/app/src/main/assets/vendor/three/three.module.js', 'utf8');
 
 assert.match(html, /<canvas id="gameCanvas"/, '3D canvas is present');
 assert.match(html, /<script type="module" src="\.\/game-3d\.js"><\/script>/, 'local game module is linked');
 assert.match(js, /from '\.\/vendor\/three\/three\.module\.js'/, 'Three.js is imported locally');
-assert.ok(three.size > 500000, 'local Three.js bundle is present and non-empty');
+assert.ok(three.size > 500000, 'local Three.js module is present and non-empty');
+assert.ok(threeCore.size > 1000000, 'local Three.js core module is present and non-empty');
+assert.match(threeModuleText, /from '\.\/three\.core\.js'/, 'Three.js core dependency is linked locally');
+assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/LICENSE'), 'Three.js MIT license is bundled');
 assert.match(js, /new THREE\.WebGLRenderer/, 'WebGL renderer is initialised');
 assert.match(js, /new THREE\.CylinderGeometry\(\.225,\.275,\.62,10,1,false\)/, 'player torso uses a shaped 3D jersey mesh');
 assert.match(js, /shared\.upperLeg/, 'player model includes upper-leg anatomy');
