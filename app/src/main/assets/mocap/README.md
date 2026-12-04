@@ -24,3 +24,5 @@ See `ATTRIBUTION.md`. The supplied Footballer GLB embeds author/source and CC BY
 
 ## Offline and performance
 All runtime models and animation clips are loaded from local Android assets; no external network connection is required during gameplay. Animation mixer updates are capped at 30 Hz for devices reporting 3 GB RAM or less and 60 Hz otherwise. This is a software cap, not a measured FPS guarantee. Validate on physical Android devices.
+
+CI is triggered on pushes to `main` and `feature/**` branches and on pull requests targeting `main`.
