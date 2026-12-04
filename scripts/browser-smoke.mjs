@@ -59,6 +59,7 @@ try {
     if (message.type() === 'error') errors.push(message.text());
   });
   page.on('requestfailed', request => errors.push('Request failed: ' + request.url() + ' ' + request.failure()?.errorText));
+  page.on('response', response => { if (response.status() >= 400) errors.push('HTTP ' + response.status() + ': ' + response.url()); });
 
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(900);

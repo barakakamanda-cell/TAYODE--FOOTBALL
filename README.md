@@ -22,11 +22,11 @@ Android-first, offline-first 3D football prototype for TAYODE COMPANY.
 - Tanzania Premier League-inspired 16-club season-table foundation with local persistence
 - Playable friendly, league and first Career Manager mode with local save, 30-match seasons, standings points, manager XP/levels, reputation and club budget
 - Live FPS counter with adaptive render-resolution scaling when frame rate drops
-- Local GLTFLoader + SkeletonUtils runtime for skinned humanoid GLB models, per-player AnimationMixer instances, clip mapping and FPS-aware animation throttling; procedural animation remains fallback until `mocap/player.glb` is supplied
+- Optional skinned Footballer GLB integration prepared: native Idle/Walk/Run clips, per-player AnimationMixer instances and team-colour kit variants; selected KinemIQ CC0 animations are retargeted onto the 17-joint player skeleton for Sprint, Celebration, Slide/Roll and a goalkeeper jump reaction. Upload the asset ZIP below to turn this on; without it the procedural player fallback remains active
 - Android APK CI workflow
 
 ## Important development status
-This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. Procedural players remain the fallback. The local GLB skeleton-animation loader is implemented, but `app/src/main/assets/mocap/player.glb` is not yet present, so real captured motion is not yet active in the APK. Basic goalkeeper save reactions and goal-frame collisions are included; advanced goalkeeper AI, full referee logic and Laws of the Game, substitutions, career progression, tournament brackets, commentary, multiplayer and rigorous physical-device performance testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
+This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. The Footballer model and selected KinemIQ clips are packaged for integration but are not active until the ZIP is uploaded to the repository root and a new APK build succeeds. KinemIQ provides general game motions, not athlete-recorded football motion capture. Dedicated pass/shot clips, a true goalkeeper dive, deeper Laws of the Game and referee logic, substitutions, tournament brackets, commentary, online multiplayer and physical-device FPS testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
 
 ## Automated checks
 The GitHub Actions workflow runs a JavaScript syntax check and a game-contract smoke test. These validate local engine linkage, UI selector consistency, club count and key match-flow rules before compiling the Android APK. They do not replace running the APK on physical Android devices.
@@ -37,3 +37,7 @@ Build task: `gradle --no-daemon clean assembleDebug`
 Artifact: `TAYODE-FOOTBALL-2027-DEBUG-APK`
 
 Install the APK on a compatible Android device and test WebGL performance, touch controls, offline launch and saved league data before wider distribution.
+
+
+## Optional player asset package
+Upload `TAYODE-FOOTBALL-MOCAP-ASSETS.zip` to the repository root. The APK workflow unpacks the archive into Android assets before validation and compilation. Without the archive the build uses its procedural fallback; with the archive it loads the skinned Footballer GLB and the selected retargeted KinemIQ clips fully offline.

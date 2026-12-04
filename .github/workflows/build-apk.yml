@@ -3,6 +3,8 @@ name: Build TAYODE FOOTBALL 2027 APK
 on:
   workflow_dispatch:
   push:
+    branches: [main, 'feature/**']
+  pull_request:
     branches: [main]
 
 permissions:
@@ -14,6 +16,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install optional player and animation assets
+        run: |
+          ASSET_ARCHIVE="TAYODE-FOOTBALL-MOCAP-ASSETS.zip"
+          if [ -f "$ASSET_ARCHIVE" ]; then
+            unzip -o "$ASSET_ARCHIVE" -d app/src/main/assets
+            test -s app/src/main/assets/mocap/player.glb
+            test -s app/src/main/assets/mocap/asset-manifest.json
+            echo "Integrated TAYODE Footballer and selected KinemIQ animation assets."
+          else
+            echo "Optional mocap archive not uploaded; procedural player fallback remains enabled."
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
