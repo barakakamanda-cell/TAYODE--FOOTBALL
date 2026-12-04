@@ -456,10 +456,10 @@ function parseBoneRetargetClip(targetMesh, sourceGltf, clip, role) {
   if (sourceBones.some(bone => !bone)) {
     throw new Error('KinemIQ source skeleton is missing one or more mapped humanoid bones.');
   }
-  // The KinemIQ files carry animated bone hierarchies but no skinned mesh.
-  // Supplying the animated hierarchy as a SkeletonUtils source lets Three.js
-  // sample the source clip and bake it onto the Footballer 17-joint skeleton.
-  sourceGltf.scene.skeleton = { bones: sourceBones };
+  // KinemIQ carries animated Object3D bones but no skinned mesh.
+  // A real THREE.Skeleton lets AnimationMixer resolve named bone tracks via
+  // getBoneByName(), while SkeletonUtils samples and bakes the clip to our rig.
+  sourceGltf.scene.skeleton = new THREE.Skeleton(sourceBones);
   const sourceClip = sourceGltf.animations?.[0];
   if (!sourceClip) throw new Error('KinemIQ file contains no animation clip.');
   const adapted = retargetClip(targetMesh, sourceGltf.scene, sourceClip, {
