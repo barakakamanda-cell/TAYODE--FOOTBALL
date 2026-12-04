@@ -44,6 +44,29 @@ let mocapLoadFailed = false;
 window.__TAYODE_MOCAP_STATUS = { state: 'not-started', nativeClips: [], retargetedRoles: [], failedRoles: [], error: null };
 const mocapSharedGeometries = new Set();
 const mocapSharedTextures = new Set();
+
+function rememberSharedMocapAssets(gltf) {
+  if (!gltf?.scene) return;
+  const rememberTexture = value => {
+    if (value?.isTexture) {
+      mocapSharedTextures.add(value);
+      return;
+    }
+    if (Array.isArray(value)) value.forEach(rememberTexture);
+  };
+  gltf.scene.traverse(object => {
+    if (object.geometry) mocapSharedGeometries.add(object.geometry);
+    const materials = Array.isArray(object.material)
+      ? object.material
+      : object.material ? [object.material] : [];
+    for (const material of materials) {
+      for (const value of Object.values(material)) rememberTexture(value);
+      if (material.uniforms) {
+        for (const uniform of Object.values(material.uniforms)) rememberTexture(uniform?.value);
+      }
+    }
+  });
+}
 const KINEMIQ_BONE_MAP = {
   Hips:'pelvis', Spine:'spine_01', Chest:'spine_03', Neck:'neck_01', Head:'Head',
   UpperArm_L:'upperarm_l', LowerArm_L:'lowerarm_l', Hand_L:'hand_l',
