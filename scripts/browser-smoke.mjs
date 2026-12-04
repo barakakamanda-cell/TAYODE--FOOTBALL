@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', 'app', 'src', 'main', 'assets');
+const mocapManifest = JSON.parse(await fs.readFile(path.join(root, 'mocap', 'asset-manifest.json'), 'utf8'));
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -98,6 +99,12 @@ try {
   await page.click('#playBtn');
   await page.waitForFunction(() => !document.querySelector('#matchHud').classList.contains('hidden'));
   assert.equal(await page.locator('#controls').isVisible(), true, 'match controls should become visible');
+  if (mocapManifest.enabled === true) {
+    await page.waitForFunction(() => ['ready', 'partial', 'error', 'disabled'].includes(window.__TAYODE_MOCAP_STATUS?.state), undefined, { timeout: 30000 });
+    const mocapStatus = await page.evaluate(() => window.__TAYODE_MOCAP_STATUS);
+    assert.equal(mocapStatus.state, 'ready', 'all selected KinemIQ clips should retarget onto the Footballer skeleton: ' + JSON.stringify(mocapStatus));
+    assert.deepEqual([...mocapStatus.retargetedRoles].sort(), ['celebrate', 'save', 'slide', 'sprint'], 'all selected retargeted clips should be active');
+  }
   assert.equal(await page.locator('#scoreValue').textContent(), '0 - 0', 'match should start at 0-0');
 
   await page.click('#cameraBtn');
