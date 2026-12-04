@@ -37,3 +37,7 @@ Build task: `gradle --no-daemon clean assembleDebug`
 Artifact: `TAYODE-FOOTBALL-2027-DEBUG-APK`
 
 Install the APK on a compatible Android device and test WebGL performance, touch controls, offline launch and saved league data before wider distribution.
+
+
+## Optional player asset package
+Upload `TAYODE-FOOTBALL-MOCAP-ASSETS.zip` to the repository root. The APK workflow unpacks the archive into Android assets before validation and compilation. Without the archive the build uses its procedural fallback; with the archive it loads the skinned Footballer GLB and the selected retargeted KinemIQ clips fully offline.
