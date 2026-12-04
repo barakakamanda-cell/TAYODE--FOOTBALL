@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
-import { clone as cloneSkinnedModel } from './vendor/three/utils/SkeletonUtils.js';
+import { clone as cloneSkinnedModel, retargetClip } from './vendor/three/utils/SkeletonUtils.js';
 
 'use strict';
 
@@ -41,6 +41,15 @@ const formations = {
 let mocapTemplate = null;
 let mocapLoadStarted = false;
 let mocapLoadFailed = false;
+const mocapSharedGeometries = new Set();
+const mocapSharedTextures = new Set();
+const KINEMIQ_BONE_MAP = {
+  Hips:'pelvis', Spine:'spine_01', Chest:'spine_03', Neck:'neck_01', Head:'Head',
+  UpperArm_L:'upperarm_l', LowerArm_L:'lowerarm_l', Hand_L:'hand_l',
+  UpperArm_R:'upperarm_r', LowerArm_R:'lowerarm_r', Hand_R:'hand_r',
+  UpperLeg_L:'thigh_l', LowerLeg_L:'calf_l', Foot_L:'foot_l',
+  UpperLeg_R:'thigh_r', LowerLeg_R:'calf_r', Foot_R:'foot_r'
+};
 
 const state = {
   mode:'friendly', homeTeam:0, awayTeam:1, formation:'4-4-2',
@@ -348,7 +357,7 @@ function findMocapClip(clips, patterns) {
   return clips.find(clip => patterns.some(pattern => pattern.test(clip.name)));
 }
 function setMocapAction(player, name, clip) {
-  if (!player.mixer || !clip || player.mocapClipName === name) return;
+  if (!player.mixer || !clip || player.mocapAction?.getClip() === clip) return;
   const next = player.mixer.clipAction(clip);
   const previous = player.mocapAction;
   next.reset();
@@ -367,11 +376,22 @@ function attachMocapVisual(player) {
   if (!mocapTemplate || player.mocapRoot) return;
   const visual = cloneSkinnedModel(mocapTemplate.scene);
   visual.name = 'TAYODE_MOCAP_PLAYER';
+  const playerTeam = player.team === 2 ? null : teams[player.team === 0 ? state.homeTeam : state.awayTeam];
   visual.traverse(object => {
     if (object.isMesh) {
       object.castShadow = false;
       object.receiveShadow = false;
       object.frustumCulled = true;
+      const sourceMaterials = Array.isArray(object.material) ? object.material : [object.material];
+      const clonedMaterials = sourceMaterials.map(sourceMaterial => {
+        const material = sourceMaterial.clone();
+        if (playerTeam && material.color) {
+          if (/kit[_ ]?red/i.test(material.name)) material.color.setHex(player.keeper ? playerTeam.keeper : playerTeam.color);
+          else if (/kit[_ ]?white|sock[_ ]?red/i.test(material.name)) material.color.setHex(playerTeam.trim);
+        }
+        return material;
+      });
+      object.material = Array.isArray(object.material) ? clonedMaterials : clonedMaterials[0];
     }
   });
   const bounds = new THREE.Box3().setFromObject(visual);
@@ -385,7 +405,13 @@ function attachMocapVisual(player) {
   });
   player.root.add(visual);
   player.mocapRoot = visual;
+  player.mocapSkinnedMesh = null;
+  visual.traverse(object => { if (!player.mocapSkinnedMesh && object.isSkinnedMesh) player.mocapSkinnedMesh = object; });
   player.mixer = new THREE.AnimationMixer(visual);
+  refreshMocapPlayerClips(player);
+}
+function refreshMocapPlayerClips(player) {
+  if (!mocapTemplate || !player.mixer) return;
   player.mocapClips = mocapTemplate.animations;
   player.mocapNames = {
     idle: findMocapClip(player.mocapClips, [/idle/i, /stand/i, /rest/i]),
@@ -394,30 +420,91 @@ function attachMocapVisual(player) {
     sprint: findMocapClip(player.mocapClips, [/sprint/i, /fast.?run/i]),
     pass: findMocapClip(player.mocapClips, [/pass/i, /kick/i, /shoot/i, /shot/i]),
     celebrate: findMocapClip(player.mocapClips, [/celebrat/i, /victory/i, /cheer/i, /dance/i]),
-    save: findMocapClip(player.mocapClips, [/goalkeeper.?dive/i, /keeper.?save/i, /dive/i])
+    sprint: findMocapClip(player.mocapClips, [/sprint/i]),
+    pass: findMocapClip(player.mocapClips, [/pass/i, /kick/i, /shoot/i, /shot/i]),
+    celebrate: findMocapClip(player.mocapClips, [/celebrat/i, /victory/i, /cheer/i, /dance/i]),
+    slide: findMocapClip(player.mocapClips, [/slide/i, /dodge/i, /roll/i]),
+    save: findMocapClip(player.mocapClips, [/goalkeeper.?dive/i, /keeper.?save/i, /jump.*air/i, /dive/i])
   };
   setMocapAction(player, 'idle', player.mocapNames.idle || player.mocapNames.walk || player.mocapClips[0]);
 }
-function loadMocapPlayers() {
+function decodeBase64(value) {
+  const binary = atob(String(value).replace(/\s/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i=0; i<binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+async function gunzipBase64(value) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('Kifaa hakina gzip decompression support.');
+  const compressed = decodeBase64(value);
+  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(stream).arrayBuffer();
+}
+function parseGltfBuffer(loader, buffer) {
+  return new Promise((resolve, reject) => loader.parse(buffer, './mocap/', resolve, reject));
+}
+function rememberSharedMocapAssets(gltf) {
+  gltf.scene.traverse(object => {
+    if (object.geometry) mocapSharedGeometries.add(object.geometry);
+    if (object.isTexture) mocapSharedTextures.add(object);
+    if (object.material) {
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach(material => {
+        for (const key of Object.keys(material)) if (material[key]?.isTexture) mocapSharedTextures.add(material[key]);
+      });
+    }
+  });
+}
+async function loadKinemIQAnimations(loader) {
+  const response = await fetch('./mocap/kinemiq-clips.json.gz.b64', {cache:'no-store'});
+  if (!response.ok) throw new Error('KinemIQ animation pack HTTP '+response.status);
+  const packed = JSON.parse(new TextDecoder().decode(await gunzipBase64(await response.text())));
+  const target = (() => { let found=null; mocapTemplate.scene.traverse(object=>{if(!found&&object.isSkinnedMesh)found=object;}); return found; })();
+  if (!target) throw new Error('Skinned target mesh not found for KinemIQ retarget.');
+  const roles = packed.clips || {};
+  for (const [role, item] of Object.entries(roles)) {
+    try {
+      const source = await parseGltfBuffer(loader, await gunzipBase64(item.data_gzip_base64));
+      const sourceNames = Object.values(KINEMIQ_BONE_MAP);
+      const sourceBones = sourceNames.map(name=>source.scene.getObjectByName(name));
+      if (sourceBones.some(bone=>!bone)) throw new Error('KinemIQ skeleton does not contain every mapped bone.');
+      source.scene.skeleton = {bones:sourceBones};
+      const sourceClip = source.animations?.[0];
+      if (!sourceClip) throw new Error('Animation clip is missing.');
+      const adapted = retargetClip(target, source.scene, sourceClip, {
+        names:KINEMIQ_BONE_MAP, hip:'pelvis', fps:30,
+        preserveBonePositions:true, preserveBoneMatrix:true
+      });
+      adapted.name = 'TAYODE_'+role.toUpperCase();
+      mocapTemplate.animations.push(adapted);
+      console.info('TAYODE KinemIQ clip retargeted:', role);
+    } catch (error) {
+      console.warn('TAYODE could not retarget KinemIQ clip:', role, error);
+    }
+  }
+  [...state.players, ...state.officials].forEach(refreshMocapPlayerClips);
+}
+async function loadMocapPlayers() {
   if (mocapLoadStarted || mocapLoadFailed) return;
   mocapLoadStarted = true;
   const loader = new GLTFLoader();
-  loader.load('./mocap/player.glb', gltf => {
+  try {
+    const response = await fetch('./mocap/player.glb.gz.b64', {cache:'no-store'});
+    if (!response.ok) throw new Error('Player GLB HTTP '+response.status);
+    const gltf = await parseGltfBuffer(loader, await gunzipBase64(await response.text()));
     const clips = Array.isArray(gltf.animations) ? gltf.animations : [];
     const hasLocomotion = clips.some(clip => /idle|stand|rest|walk|run|jog/i.test(clip.name));
     const hasSkinnedMesh = (() => { let found = false; gltf.scene.traverse(object => { if (object.isSkinnedMesh) found = true; }); return found; })();
-    if (!hasSkinnedMesh || !clips.length || !hasLocomotion) {
-      mocapLoadFailed = true;
-      console.warn('TAYODE mocap GLB must contain a skinned humanoid mesh and named locomotion clips. Procedural players remain active.');
-      return;
-    }
+    if (!hasSkinnedMesh || !clips.length || !hasLocomotion) throw new Error('GLB requires a skinned player and Idle/Walk/Run clips.');
     mocapTemplate = gltf;
+    rememberSharedMocapAssets(gltf);
     [...state.players, ...state.officials].forEach(attachMocapVisual);
-    console.info('TAYODE mocap GLB ready:', clips.length, 'animation clips');
-  }, undefined, error => {
+    console.info('TAYODE Footballer GLB ready:', clips.map(clip=>clip.name).join(', '));
+    await loadKinemIQAnimations(loader);
+  } catch (error) {
     mocapLoadFailed = true;
-    console.info('TAYODE mocap/player.glb not installed yet; procedural animation fallback is active.');
-  });
+    console.warn('TAYODE GLB loading failed; procedural player fallback remains active.', error);
+  }
 }
 function addPlayerNumber(root,index,team) {
   const c=document.createElement('canvas');c.width=64;c.height=64;
@@ -559,7 +646,7 @@ function createPlayer(teamId,index,homeColor=null,side=teamId) {
   state.scene.add(root);
   const player={root,team:side,index,legs,arms,base:new THREE.Vector3(),speed:0,
     phase:Math.random()*TAU,stamina:100,keeper:isKeeper,label,number,groundShadow,homeColor,
-    kickTimer:0,celebration:0,saveTimer:0,mixer:null,mocapRoot:null,mocapAction:null,mocapClipName:'',mocapAccumulator:0};
+    kickTimer:0,celebration:0,saveTimer:0,slideTimer:0,mixer:null,mocapRoot:null,mocapSkinnedMesh:null,mocapAction:null,mocapClipName:'',mocapAccumulator:0};
   loadMocapPlayers();
   if(mocapTemplate)attachMocapVisual(player);
   return player;
@@ -586,7 +673,7 @@ function createBall() {
 function disposePlayerModel(player) {
   const materials=new Set(),textures=new Set(),geometries=new Set();
   player.root.traverse(object=>{
-    if(object.geometry && !sharedGeometrySet.has(object.geometry) && !geometries.has(object.geometry)){
+    if(object.geometry && !sharedGeometrySet.has(object.geometry) && !mocapSharedGeometries.has(object.geometry) && !geometries.has(object.geometry)){
       geometries.add(object.geometry);object.geometry.dispose();
     }
     if(object.material){
@@ -595,7 +682,7 @@ function disposePlayerModel(player) {
     }
   });
   materials.forEach(material=>{
-    if(material.map)textures.add(material.map);
+    if(material.map && !mocapSharedTextures.has(material.map))textures.add(material.map);
     material.dispose();
   });
   textures.forEach(texture=>texture.dispose());
@@ -734,12 +821,13 @@ function animatePlayer(p,dt) {
   p.phase+=dt*(5+p.speed*.56);
   if(p.mixer && p.mocapRoot){
     const moving=p.speed>7.5?'sprint':p.speed>1.2?(p.speed>5.5?'run':'walk'):'idle';
-    const desired=p.saveTimer>0?'save':p.celebration>0?'celebrate':p.kickTimer>0?'pass':moving;
+    const desired=p.slideTimer>0?'slide':p.saveTimer>0?'save':p.celebration>0?'celebrate':p.kickTimer>0?'pass':moving;
     const clip=p.mocapNames[desired] || (moving==='sprint'?p.mocapNames.run:null) || p.mocapNames[moving] || p.mocapNames.idle;
     if(clip)setMocapAction(p,desired,clip);
     p.kickTimer=Math.max(0,p.kickTimer-dt);
     p.celebration=Math.max(0,p.celebration-dt);
     p.saveTimer=Math.max(0,p.saveTimer-dt);
+    p.slideTimer=Math.max(0,p.slideTimer-dt);
     p.root.position.y=0;p.root.rotation.z=0;
     p.mocapAccumulator+=dt;
     const interval=(navigator.deviceMemory||4)<=3?1/30:1/60;
@@ -896,7 +984,7 @@ function attemptTackle() {
   const p=activePlayer(),pos=state.ball.mesh.position;
   if(state.owner!==null && state.players[state.owner].team===0){showToast('TAYARI UNAMILIKI MPIRA');return;}
   const d=Math.hypot(p.root.position.x-pos.x,p.root.position.z-pos.z);
-  if(d<2.25){state.owner=state.active;state.lastTouch=0;state.ball.velocity.set(0,0,0);showToast('UMEPORA MPIRA!');}
+  if(d<2.25){state.owner=state.active;state.lastTouch=0;state.ball.velocity.set(0,0,0);p.slideTimer=.72;showToast('UMEPORA MPIRA!');}
   else showToast('SONGEA KARIBU KWA MPIRA');
 }
 function aiThink(dt) {
