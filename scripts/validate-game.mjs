@@ -27,8 +27,26 @@ assert.match(js, /cloneSkinnedModel\(mocapTemplate\.scene\)/, 'skinned GLB model
 const mocapManifestPath = root + '/app/src/main/assets/mocap/asset-manifest.json';
 assert.ok(fs.existsSync(mocapManifestPath), 'optional mocap asset manifest is present');
 const mocapManifest = JSON.parse(fs.readFileSync(mocapManifestPath, 'utf8'));
-assert.equal(typeof mocapManifest.enabled, 'boolean', 'mocap manifest explicitly enables or disables the optional GLB pack');
+assert.equal(mocapManifest.enabled, true, 'the shipped APK must enable the uploaded GLB model and animations');
 assert.match(js, /mocap\/asset-manifest\.json/, 'game checks the local mocap manifest before loading model assets');
+assert.match(js, /function rememberSharedMocapAssets\(gltf\)/, 'shared GLB geometries and textures are registered before per-player cloning');
+const requiredMocapFiles = [
+  'player.glb',
+  'kinemiq/Run_sprint.glb',
+  'kinemiq/Action_dance.glb',
+  'kinemiq/Dodge_roll.glb',
+  'kinemiq/Jump_in_the_air.glb'
+];
+for (const relativePath of requiredMocapFiles) {
+  const assetPath = root + '/app/src/main/assets/mocap/' + relativePath;
+  assert.ok(fs.existsSync(assetPath), 'required mocap asset exists: ' + relativePath);
+  const bytes = fs.readFileSync(assetPath);
+  assert.ok(bytes.length > 1000, 'required mocap asset is not empty: ' + relativePath);
+  assert.equal(bytes.subarray(0, 4).toString('ascii'), 'glTF', 'GLB asset has a valid binary glTF header: ' + relativePath);
+}
+for (const role of ['sprint', 'celebrate', 'slide', 'save']) {
+  assert.ok(mocapManifest.selectedAnimations?.[role], 'animation manifest selects the ' + role + ' clip');
+}
 assert.match(js, /manifest\.model \|\| 'player\.glb'/, 'game loads the manifest-selected local Footballer model');
 assert.match(js, /deviceMemory\|\|4\)<=3\?1\/30:1\/60/, 'animation mixers are throttled for low-memory Android');
 assert.match(js, /new THREE\.WebGLRenderer/, 'WebGL renderer is initialised');
