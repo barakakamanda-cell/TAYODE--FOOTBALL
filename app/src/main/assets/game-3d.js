@@ -41,6 +41,7 @@ const formations = {
 let mocapTemplate = null;
 let mocapLoadStarted = false;
 let mocapLoadFailed = false;
+window.__TAYODE_MOCAP_STATUS = { state: 'not-started', nativeClips: [], retargetedRoles: [], failedRoles: [], error: null };
 const mocapSharedGeometries = new Set();
 const mocapSharedTextures = new Set();
 const KINEMIQ_BONE_MAP = {
@@ -364,8 +365,9 @@ function setMocapAction(player, name, clip) {
   next.enabled = true;
   next.setEffectiveTimeScale(1);
   next.setEffectiveWeight(1);
-  next.setLoop(name === 'pass' || name === 'celebrate' || name === 'save' ? THREE.LoopOnce : THREE.LoopRepeat, name === 'pass' || name === 'celebrate' || name === 'save' ? 1 : Infinity);
-  if (name === 'pass' || name === 'celebrate' || name === 'save') next.clampWhenFinished = true;
+  const oneShot = ['pass', 'celebrate', 'slide', 'save'].includes(name);
+  next.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
+  if (oneShot) next.clampWhenFinished = true;
   next.play();
   if (previous) previous.fadeOut(.12);
   next.fadeIn(.12);
@@ -467,21 +469,28 @@ async function loadKinemIQAnimations(loader) {
     return found;
   })();
   if (!target) throw new Error('Footballer skinned mesh not found for KinemIQ retarget.');
+  const retargetedRoles = [];
+  const failedRoles = [];
+  window.__TAYODE_MOCAP_STATUS = { state: 'retargeting', nativeClips: mocapTemplate.animations.map(clip => clip.name), retargetedRoles, failedRoles, error: null };
   for (const [role, url] of Object.entries(roles)) {
     try {
       const source = await loader.loadAsync(url);
       const adapted = parseBoneRetargetClip(target, source, source.animations?.[0], role);
       mocapTemplate.animations.push(adapted);
+      retargetedRoles.push(role);
       console.info('TAYODE KinemIQ clip retargeted:', role, adapted.tracks.length, 'tracks');
     } catch (error) {
+      failedRoles.push(role);
       console.warn('TAYODE KinemIQ clip was not added:', role, error);
     }
   }
   [...state.players, ...state.officials].forEach(refreshMocapPlayerClips);
+  window.__TAYODE_MOCAP_STATUS = { state: failedRoles.length ? 'partial' : 'ready', nativeClips: mocapTemplate.animations.map(clip => clip.name), retargetedRoles: [...retargetedRoles], failedRoles: [...failedRoles], error: null };
 }
 async function loadMocapPlayers() {
   if (mocapLoadStarted || mocapLoadFailed) return;
   mocapLoadStarted = true;
+  window.__TAYODE_MOCAP_STATUS = { state: 'loading', nativeClips: [], retargetedRoles: [], failedRoles: [], error: null };
   const loader = new GLTFLoader();
   try {
     const manifestResponse = await fetch('./mocap/asset-manifest.json', { cache: 'no-store' });
@@ -489,6 +498,7 @@ async function loadMocapPlayers() {
     const manifest = await manifestResponse.json();
     if (manifest.enabled !== true) {
       mocapLoadFailed = true;
+      window.__TAYODE_MOCAP_STATUS = { state: 'disabled', nativeClips: [], retargetedRoles: [], failedRoles: [], error: null };
       console.info('TAYODE GLB asset pack is not installed; procedural player models remain active.');
       return;
     }
@@ -506,10 +516,12 @@ async function loadMocapPlayers() {
     mocapTemplate = gltf;
     rememberSharedMocapAssets(gltf);
     [...state.players, ...state.officials].forEach(attachMocapVisual);
+    window.__TAYODE_MOCAP_STATUS = { state: 'model-ready', nativeClips: clips.map(clip => clip.name), retargetedRoles: [], failedRoles: [], error: null };
     console.info('TAYODE Footballer GLB ready:', clips.map(clip => clip.name).join(', '));
     await loadKinemIQAnimations(loader);
   } catch (error) {
     mocapLoadFailed = true;
+    window.__TAYODE_MOCAP_STATUS = { state: 'error', nativeClips: mocapTemplate?.animations?.map(clip => clip.name) || [], retargetedRoles: [], failedRoles: [], error: String(error?.message || error) };
     console.warn('TAYODE GLB loading failed; procedural player fallback remains active.', error);
   }
 }
