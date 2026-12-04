@@ -432,6 +432,11 @@ function attachMocapVisual(player) {
   player.mocapRoot = visual;
   player.mocapSkinnedMesh = null;
   visual.traverse(object => { if (!player.mocapSkinnedMesh && object.isSkinnedMesh) player.mocapSkinnedMesh = object; });
+  player.mocapKickBones = {
+    thigh: visual.getObjectByName('thigh_r') || visual.getObjectByName('thigh_l'),
+    calf: visual.getObjectByName('calf_r') || visual.getObjectByName('calf_l'),
+    foot: visual.getObjectByName('foot_r') || visual.getObjectByName('foot_l')
+  };
   player.mixer = new THREE.AnimationMixer(visual);
   refreshMocapPlayerClips(player);
 }
@@ -875,7 +880,19 @@ function animatePlayer(p,dt) {
     p.root.position.y=0;p.root.rotation.z=0;
     p.mocapAccumulator+=dt;
     const interval=(navigator.deviceMemory||4)<=3?1/30:1/60;
-    if(p.mocapAccumulator>=interval){p.mixer.update(p.mocapAccumulator);p.mocapAccumulator=0;}
+    // Kick input must update every frame so its additive joint pose does not accumulate.
+    if(p.mocapAccumulator>=interval || p.kickTimer>0){
+      p.mixer.update(p.mocapAccumulator);
+      p.mocapAccumulator=0;
+      if(p.kickTimer>0 && p.mocapKickBones?.thigh){
+        const progress=THREE.MathUtils.clamp(1-p.kickTimer/.42,0,1);
+        const pulse=Math.sin(progress*Math.PI);
+        const axis=new THREE.Vector3(1,0,0);
+        p.mocapKickBones.thigh.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(axis,-1.05*pulse));
+        if(p.mocapKickBones.calf)p.mocapKickBones.calf.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(axis,.52*pulse));
+        if(p.mocapKickBones.foot)p.mocapKickBones.foot.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(axis,-.18*pulse));
+      }
+    }
     return;
   }
   const run=THREE.MathUtils.clamp(p.speed/5.4,0,1);
@@ -980,27 +997,52 @@ function releaseBall(target,power,lift=0) {
 }
 function attemptPass() {
   if(!state.playing||state.paused)return;
-  const pos=state.ball.mesh.position;
+  // If another home player has possession, transfer control to that carrier.
+  if(Number.isInteger(state.owner) && state.players[state.owner]?.team===0 && state.owner!==state.active){
+    state.active=state.owner;
+  }
+  let pos=state.ball.mesh.position;
   if(state.owner!==state.active){
-    if(Math.hypot(activePlayer().root.position.x-pos.x,activePlayer().root.position.z-pos.z)<2.1){state.owner=state.active;state.lastTouch=0;}
-    else {showToast('KARIBIA NA MPIRA KWANZA');return;}
+    const pNow=activePlayer();
+    const distance=Math.hypot(pNow.root.position.x-pos.x,pNow.root.position.z-pos.z);
+    if(distance<3.8 && (state.owner===null || state.players[state.owner]?.team!==0)){
+      state.owner=state.active;state.lastTouch=0;
+    } else {
+      window.__TAYODE_LAST_ACTION={type:'pass',success:false,reason:'not-in-possession',distance:Number(distance.toFixed(2))};
+      showToast('MILIKI MPIRA KWANZA · BADILI Mchezaji au KARIBIA MPIRA');
+      return;
+    }
   }
   const p=activePlayer();
-  const choices=[];
+  pos=state.ball.mesh.position;
+  const defenders=state.players.slice(11,22).map(q=>q.root.position.z).sort((a,b)=>a-b);
+  const offsideLine=defenders.length?defenders[1]:-30;
+  const candidates=[];
   for(let i=0;i<11;i++){
     if(i===state.active)continue;
-    const q=state.players[i];
-    const ahead=q.root.position.z<p.root.position.z-1.0;
-    const distance=q.root.position.distanceTo(p.root.position);
-    if(distance<37)choices.push({p:q,distance,ahead});
+    const teammate=state.players[i];
+    const distance=teammate.root.position.distanceTo(p.root.position);
+    if(distance>38)continue;
+    const forward=teammate.root.position.z<p.root.position.z-0.8;
+    const offside=!state.noOffsideNextPass && pos.z<0 && forward && teammate.root.position.z<offsideLine-1;
+    candidates.push({player:teammate,distance,forward,offside});
   }
-  choices.sort((a,b)=>(b.ahead?1:0)-(a.ahead?1:0)+(a.distance-b.distance)*-.015);
-  let target=choices.length?choices[0].p.root.position.clone():new THREE.Vector3(p.root.position.x,p.root.position.y,p.root.position.z-12);
-  const defenders=state.players.slice(11,22).map(q=>q.root.position.z).sort((a,b)=>a-b);
-  const line=defenders.length?defenders[1]:-30;
-  if(!state.noOffsideNextPass && pos.z<0 && target.z<line-1.0 && target.z<pos.z){showToast('OFFSIDE · FREE KICK KWA MPINZANI');restartBall('free',1,target.x,target.z);return;}
-  const dir=target.sub(pos);dir.y=0;dir.normalize();
-  p.kickTimer=.42;releaseBall(dir,16.5,.9);showToast('PASI SAHIHI');
+  const onside=candidates.filter(item=>!item.offside);
+  const pool=onside.length?onside:candidates;
+  pool.sort((a,b)=>{
+    if(a.forward!==b.forward)return a.forward?-1:1;
+    return a.distance-b.distance;
+  });
+  const targetPlayer=pool[0]?.player;
+  const target=targetPlayer?targetPlayer.root.position.clone():new THREE.Vector3(p.root.position.x,0,p.root.position.z-10);
+  const dir=target.sub(p.root.position);
+  dir.y=0;
+  if(dir.lengthSq()<.001)dir.set(0,0,-1);
+  dir.normalize();
+  p.kickTimer=.42;
+  releaseBall(dir,16.5,.9);
+  window.__TAYODE_LAST_ACTION={type:'pass',success:true,receiver:targetPlayer?.index??null,power:16.5};
+  showToast('PASI IMEPIGWA · '+(targetPlayer?'MWENZAKO '+(targetPlayer.index+1):'MPIRA MBELE'));
 }
 function attemptShot() {
   if(!state.playing||state.paused)return;
