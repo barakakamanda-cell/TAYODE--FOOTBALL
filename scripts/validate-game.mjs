@@ -20,8 +20,16 @@ assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/utils/Skeleton
 assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/utils/BufferGeometryUtils.js'), 'GLTF geometry utility dependency is bundled');
 assert.match(js, /new GLTFLoader\(\)/, 'local GLB loader is enabled');
 assert.match(js, /new THREE\.AnimationMixer\(visual\)/, 'each GLB player gets an animation mixer');
+assert.match(js, /retargetClip\(targetMesh, sourceGltf\.scene, sourceClip/, 'KinemIQ clips are retargeted onto the Footballer skeleton');
+assert.match(js, /TAYODE_SPRINT/, 'retargeted sprint action is mapped');
+assert.match(js, /TAYODE_SAVE/, 'retargeted goalkeeper jump reaction is mapped');
 assert.match(js, /cloneSkinnedModel\(mocapTemplate\.scene\)/, 'skinned GLB model is cloned safely per player');
-assert.match(js, /mocap\/player\.glb/, 'game loads its offline humanoid mocap model');
+const mocapManifestPath = root + '/app/src/main/assets/mocap/asset-manifest.json';
+assert.ok(fs.existsSync(mocapManifestPath), 'optional mocap asset manifest is present');
+const mocapManifest = JSON.parse(fs.readFileSync(mocapManifestPath, 'utf8'));
+assert.equal(typeof mocapManifest.enabled, 'boolean', 'mocap manifest explicitly enables or disables the optional GLB pack');
+assert.match(js, /mocap\/asset-manifest\.json/, 'game checks the local mocap manifest before loading model assets');
+assert.match(js, /manifest\.model \|\| 'player\.glb'/, 'game loads the manifest-selected local Footballer model');
 assert.match(js, /deviceMemory\|\|4\)<=3\?1\/30:1\/60/, 'animation mixers are throttled for low-memory Android');
 assert.match(js, /new THREE\.WebGLRenderer/, 'WebGL renderer is initialised');
 assert.match(js, /new THREE\.CylinderGeometry\(\.225,\.275,\.62,10,1,false\)/, 'player torso uses a shaped 3D jersey mesh');
