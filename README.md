@@ -1,43 +1,40 @@
 # TAYODE FOOTBALL™ — BUILD 03.07.0 3D PRO
 
-Android-first, offline-first 3D football prototype for TAYODE COMPANY.
+Android-first, offline-first 3D football game prototype for TAYODE COMPANY.
 
-## Platform target
-- Android 9+ (API 28+)
-- Android WebView with WebGL support
-- Three.js r187 module and core bundled locally under `app/src/main/assets/vendor/three/`, with the upstream MIT license included
-- No runtime CDN dependency for the 3D engine
-- Landscape Android presentation
-- Android SDK 35 / Java 17
+## Platform
+- Android 9+ (API 28+), landscape presentation.
+- Android WebView with WebGL2 support.
+- Three.js r187, GLTFLoader and SkeletonUtils are bundled locally; no CDN dependency is needed for the 3D engine.
+- Java 17 and Android SDK 35.
 
-## Included
-- Three.js WebGL stadium and pitch scene
-- Higher-detail procedural player models with head/face details, varied skin/hair, club kit patterns, visible squad numbers, articulated shoulders/elbows/hips/knees/ankles and run/kick/celebration animation
-- Improved 3D crowd silhouettes and match presentation
-- Player ground-contact shadows and safe GPU texture/material cleanup between matches
-- Goalpost and crossbar collision, with goalkeeper save/dive reactions
-- Touch joystick and pass, shoot, cross, sprint, tackle, player-switch and restart controls
-- Three camera views
-- Match HUD, team selection and three tactical formations
-- Tanzania Premier League-inspired 16-club season-table foundation with local persistence
-- Playable friendly, league and first Career Manager mode with local save, 30-match seasons, standings points, manager XP/levels, reputation and club budget
-- Live FPS counter with adaptive render-resolution scaling when frame rate drops
-- Optional skinned Footballer GLB integration prepared: native Idle/Walk/Run clips, per-player AnimationMixer instances and team-colour kit variants; selected KinemIQ CC0 animations are retargeted onto the 17-joint player skeleton for Sprint, Celebration, Slide/Roll and a goalkeeper jump reaction. Upload the asset ZIP below to turn this on; without it the procedural player fallback remains active
-- Android APK CI workflow
+## Implemented game foundation
+- 3D stadium, pitch, goalposts, crossbar, net and crowd.
+- 22 on-pitch players (11 vs 11), plus referee/assistant officials.
+- Football controls: joystick, pass, shot, cross, sprint, tackle, player switching and restart.
+- Ball movement, goal-frame collision, corner/goal-kick restart flow and a basic offside check.
+- Three camera views, zoom, match HUD, pause/resume, FPS monitor and adaptive render quality.
+- Friendly and league match flows, 16-club local table, three formations and local save data.
+- First Career Manager layer with a local save, season matches, standings, manager XP/levels, reputation and club budget.
+- Procedural player rig remains available as a fallback.
 
-## Important development status
-This is a playable 3D foundation/prototype, not a finished commercial Football League/eFootball competitor. The Footballer model and selected KinemIQ clips are packaged for integration but are not active until the ZIP is uploaded to the repository root and a new APK build succeeds. KinemIQ provides general game motions, not athlete-recorded football motion capture. Dedicated pass/shot clips, a true goalkeeper dive, deeper Laws of the Game and referee logic, substitutions, tournament brackets, commentary, online multiplayer and physical-device FPS testing remain future engineering work. Competition club lists and player rosters require official seasonal verification before public release.
+## Integrated skinned player and animation assets
+The committed root archive `TAYODE-FOOTBALL-MOCAP-ASSETS.zip` is now installed by the Android GitHub Actions workflow into the app's offline assets. It contains:
+- `mocap/player.glb`: skinned Footballer character, 17 humanoid joints, native Idle, Walk and Run clips.
+- KinemIQ CC0 clips retargeted to the Footballer rig for Sprint, Celebration, Slide/Roll and a goalkeeper jump reaction.
+- Asset manifest, attribution and usage notes.
 
-## Automated checks
-The GitHub Actions workflow runs a JavaScript syntax check and a game-contract smoke test. These validate local engine linkage, UI selector consistency, club count and key match-flow rules before compiling the Android APK. They do not replace running the APK on physical Android devices.
+Each player receives a cloned skinned model and an independent `AnimationMixer`. Shared source geometry and textures are registered so the match reset/disposal logic does not release resources still used by other players. The browser smoke test requires all four retargeted roles to report ready before an APK can be built.
 
-## Build
-GitHub Actions workflow: `.github/workflows/build-apk.yml`
-Build task: `gradle --no-daemon clean assembleDebug`
-Artifact: `TAYODE-FOOTBALL-2027-DEBUG-APK`
+**Animation scope:** the KinemIQ package supplies general-purpose game motions, not athlete-recorded football motion capture. Pass and shot still use the game's procedural kick response; the goalkeeper clip is a jump reaction, not a dedicated diving-save capture.
 
-Install the APK on a compatible Android device and test WebGL performance, touch controls, offline launch and saved league data before wider distribution.
+## Build and verification
+Workflow: `.github/workflows/build-apk.yml`
 
+The workflow requires the ZIP package, validates the five GLB files, runs JavaScript and browser gameplay tests (including the four retargeted roles), builds the Android debug APK and uploads it as `TAYODE-FOOTBALL-2027-DEBUG-APK`.
 
-## Optional player asset package
-Upload `TAYODE-FOOTBALL-MOCAP-ASSETS.zip` to the repository root. The APK workflow unpacks the archive into Android assets before validation and compilation. Without the archive the build uses its procedural fallback; with the archive it loads the skinned Footballer GLB and the selected retargeted KinemIQ clips fully offline.
+## Development status
+This is a playable 3D prototype / foundation, not yet a finished commercial Football League or eFootball-level release. Online multiplayer, dedicated football-specific pass/shot/header/tackle and goalkeeper-dive motion capture, complete referee/Laws-of-the-Game logic, tournament brackets, full commentary/audio, verified official seasonal squads, and physical-device performance certification remain unfinished. The FPS overlay and adaptive rendering are not a guarantee of 30 FPS on every Android device. Test APK installation, offline launch, touch input, save data and performance on target phones before public distribution.
+
+## Asset credits
+The Footballer base model is credited in `app/src/main/assets/mocap/ATTRIBUTION.md` under CC BY 4.0. The selected KinemIQ clips are documented there as CC0. Three.js licensing is included under `app/src/main/assets/vendor/three/LICENSE`.
