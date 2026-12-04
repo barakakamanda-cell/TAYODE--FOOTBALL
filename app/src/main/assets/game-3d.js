@@ -417,14 +417,11 @@ function refreshMocapPlayerClips(player) {
     idle: findMocapClip(player.mocapClips, [/idle/i, /stand/i, /rest/i]),
     walk: findMocapClip(player.mocapClips, [/walk/i]),
     run: findMocapClip(player.mocapClips, [/run/i, /jog/i]),
-    sprint: findMocapClip(player.mocapClips, [/sprint/i, /fast.?run/i]),
+    sprint: findMocapClip(player.mocapClips, [/TAYODE_SPRINT/i, /sprint/i, /fast.?run/i]),
     pass: findMocapClip(player.mocapClips, [/pass/i, /kick/i, /shoot/i, /shot/i]),
-    celebrate: findMocapClip(player.mocapClips, [/celebrat/i, /victory/i, /cheer/i, /dance/i]),
-    sprint: findMocapClip(player.mocapClips, [/sprint/i]),
-    pass: findMocapClip(player.mocapClips, [/pass/i, /kick/i, /shoot/i, /shot/i]),
-    celebrate: findMocapClip(player.mocapClips, [/celebrat/i, /victory/i, /cheer/i, /dance/i]),
-    slide: findMocapClip(player.mocapClips, [/slide/i, /dodge/i, /roll/i]),
-    save: findMocapClip(player.mocapClips, [/goalkeeper.?dive/i, /keeper.?save/i, /jump.*air/i, /dive/i])
+    celebrate: findMocapClip(player.mocapClips, [/TAYODE_CELEBRATE/i, /celebrat/i, /victory/i, /cheer/i, /dance/i]),
+    slide: findMocapClip(player.mocapClips, [/TAYODE_SLIDE/i, /slide/i, /dodge/i, /roll/i]),
+    save: findMocapClip(player.mocapClips, [/TAYODE_SAVE/i, /save/i, /goalkeeper.?dive/i, /keeper.?save/i, /jump.*air/i, /dive/i])
   };
   setMocapAction(player, 'idle', player.mocapNames.idle || player.mocapNames.walk || player.mocapClips[0]);
 }
