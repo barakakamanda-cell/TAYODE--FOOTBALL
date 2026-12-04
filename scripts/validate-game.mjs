@@ -21,6 +21,7 @@ assert.ok(fs.existsSync(root + '/app/src/main/assets/vendor/three/utils/BufferGe
 assert.match(js, /new GLTFLoader\(\)/, 'local GLB loader is enabled');
 assert.match(js, /new THREE\.AnimationMixer\(visual\)/, 'each GLB player gets an animation mixer');
 assert.match(js, /retargetClip\(targetMesh, sourceGltf\.scene, sourceClip/, 'KinemIQ clips are retargeted onto the Footballer skeleton');
+assert.match(js, /sourceGltf\.scene\.skeleton = new THREE\.Skeleton\(sourceBones\)/, 'KinemIQ source animation uses a proper Three.js Skeleton for bone-track binding');
 assert.match(js, /TAYODE_SPRINT/, 'retargeted sprint action is mapped');
 assert.match(js, /TAYODE_SAVE/, 'retargeted goalkeeper jump reaction is mapped');
 assert.match(js, /cloneSkinnedModel\(mocapTemplate\.scene\)/, 'skinned GLB model is cloned safely per player');
