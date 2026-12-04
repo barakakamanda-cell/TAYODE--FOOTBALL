@@ -428,58 +428,56 @@ function refreshMocapPlayerClips(player) {
   };
   setMocapAction(player, 'idle', player.mocapNames.idle || player.mocapNames.walk || player.mocapClips[0]);
 }
-function decodeBase64(value) {
-  const binary = atob(String(value).replace(/\s/g, ''));
-  const bytes = new Uint8Array(binary.length);
-  for (let i=0; i<binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-async function gunzipBase64(value) {
-  if (typeof DecompressionStream === 'undefined') throw new Error('Kifaa hakina gzip decompression support.');
-  const compressed = decodeBase64(value);
-  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return await new Response(stream).arrayBuffer();
-}
-function parseGltfBuffer(loader, buffer) {
-  return new Promise((resolve, reject) => loader.parse(buffer, './mocap/', resolve, reject));
-}
-function rememberSharedMocapAssets(gltf) {
-  gltf.scene.traverse(object => {
-    if (object.geometry) mocapSharedGeometries.add(object.geometry);
-    if (object.isTexture) mocapSharedTextures.add(object);
-    if (object.material) {
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      materials.forEach(material => {
-        for (const key of Object.keys(material)) if (material[key]?.isTexture) mocapSharedTextures.add(material[key]);
-      });
-    }
+function parseBoneRetargetClip(targetMesh, sourceGltf, clip, role) {
+  const sourceNames = Object.values(KINEMIQ_BONE_MAP);
+  const sourceBones = sourceNames.map(name => sourceGltf.scene.getObjectByName(name));
+  if (sourceBones.some(bone => !bone)) {
+    throw new Error('KinemIQ source skeleton is missing one or more mapped humanoid bones.');
+  }
+  // The KinemIQ files carry animated bone hierarchies but no skinned mesh.
+  // Supplying the animated hierarchy as a SkeletonUtils source lets Three.js
+  // sample the source clip and bake it onto the Footballer 17-joint skeleton.
+  sourceGltf.scene.skeleton = { bones: sourceBones };
+  const sourceClip = sourceGltf.animations?.[0];
+  if (!sourceClip) throw new Error('KinemIQ file contains no animation clip.');
+  const adapted = retargetClip(targetMesh, sourceGltf.scene, sourceClip, {
+    names: KINEMIQ_BONE_MAP,
+    hip: 'pelvis',
+    fps: 30,
+    preserveBonePositions: true,
+    preserveBoneMatrix: true
   });
+  // RetargetClip emits ".bones[Hips].quaternion" bindings. The target GLB's
+  // bones are named scene nodes, so rewrite those bindings for the shared
+  // player-root AnimationMixer. This also allows the native Idle/Walk/Run
+  // clips and retargeted action clips to share one mixer cleanly.
+  for (const track of adapted.tracks) {
+    track.name = track.name.replace(/^\.bones\[([^\]]+)\]\./, '$1.');
+  }
+  adapted.name = 'TAYODE_' + role.toUpperCase();
+  return adapted;
 }
 async function loadKinemIQAnimations(loader) {
-  const response = await fetch('./mocap/kinemiq-clips.json.gz.b64', {cache:'no-store'});
-  if (!response.ok) throw new Error('KinemIQ animation pack HTTP '+response.status);
-  const packed = JSON.parse(new TextDecoder().decode(await gunzipBase64(await response.text())));
-  const target = (() => { let found=null; mocapTemplate.scene.traverse(object=>{if(!found&&object.isSkinnedMesh)found=object;}); return found; })();
-  if (!target) throw new Error('Skinned target mesh not found for KinemIQ retarget.');
-  const roles = packed.clips || {};
-  for (const [role, item] of Object.entries(roles)) {
+  const roles = {
+    sprint: './mocap/kinemiq/Run_sprint.glb',
+    celebrate: './mocap/kinemiq/Action_dance.glb',
+    slide: './mocap/kinemiq/Dodge_roll.glb',
+    save: './mocap/kinemiq/Jump_in_the_air.glb'
+  };
+  const target = (() => {
+    let found = null;
+    mocapTemplate.scene.traverse(object => { if (!found && object.isSkinnedMesh) found = object; });
+    return found;
+  })();
+  if (!target) throw new Error('Footballer skinned mesh not found for KinemIQ retarget.');
+  for (const [role, url] of Object.entries(roles)) {
     try {
-      const source = await parseGltfBuffer(loader, await gunzipBase64(item.data_gzip_base64));
-      const sourceNames = Object.values(KINEMIQ_BONE_MAP);
-      const sourceBones = sourceNames.map(name=>source.scene.getObjectByName(name));
-      if (sourceBones.some(bone=>!bone)) throw new Error('KinemIQ skeleton does not contain every mapped bone.');
-      source.scene.skeleton = {bones:sourceBones};
-      const sourceClip = source.animations?.[0];
-      if (!sourceClip) throw new Error('Animation clip is missing.');
-      const adapted = retargetClip(target, source.scene, sourceClip, {
-        names:KINEMIQ_BONE_MAP, hip:'pelvis', fps:30,
-        preserveBonePositions:true, preserveBoneMatrix:true
-      });
-      adapted.name = 'TAYODE_'+role.toUpperCase();
+      const source = await loader.loadAsync(url);
+      const adapted = parseBoneRetargetClip(target, source, source.animations?.[0], role);
       mocapTemplate.animations.push(adapted);
-      console.info('TAYODE KinemIQ clip retargeted:', role);
+      console.info('TAYODE KinemIQ clip retargeted:', role, adapted.tracks.length, 'tracks');
     } catch (error) {
-      console.warn('TAYODE could not retarget KinemIQ clip:', role, error);
+      console.warn('TAYODE KinemIQ clip was not added:', role, error);
     }
   }
   [...state.players, ...state.officials].forEach(refreshMocapPlayerClips);
@@ -489,17 +487,29 @@ async function loadMocapPlayers() {
   mocapLoadStarted = true;
   const loader = new GLTFLoader();
   try {
-    const response = await fetch('./mocap/player.glb.gz.b64', {cache:'no-store'});
-    if (!response.ok) throw new Error('Player GLB HTTP '+response.status);
-    const gltf = await parseGltfBuffer(loader, await gunzipBase64(await response.text()));
+    const manifestResponse = await fetch('./mocap/asset-manifest.json', { cache: 'no-store' });
+    if (!manifestResponse.ok) throw new Error('Mocap manifest HTTP ' + manifestResponse.status);
+    const manifest = await manifestResponse.json();
+    if (manifest.enabled !== true) {
+      mocapLoadFailed = true;
+      console.info('TAYODE GLB asset pack is not installed; procedural player models remain active.');
+      return;
+    }
+    const gltf = await loader.loadAsync('./mocap/' + (manifest.model || 'player.glb'));
     const clips = Array.isArray(gltf.animations) ? gltf.animations : [];
     const hasLocomotion = clips.some(clip => /idle|stand|rest|walk|run|jog/i.test(clip.name));
-    const hasSkinnedMesh = (() => { let found = false; gltf.scene.traverse(object => { if (object.isSkinnedMesh) found = true; }); return found; })();
-    if (!hasSkinnedMesh || !clips.length || !hasLocomotion) throw new Error('GLB requires a skinned player and Idle/Walk/Run clips.');
+    const hasSkinnedMesh = (() => {
+      let found = false;
+      gltf.scene.traverse(object => { if (object.isSkinnedMesh) found = true; });
+      return found;
+    })();
+    if (!hasSkinnedMesh || !clips.length || !hasLocomotion) {
+      throw new Error('Footballer GLB requires a skinned model and Idle/Walk/Run clips.');
+    }
     mocapTemplate = gltf;
     rememberSharedMocapAssets(gltf);
     [...state.players, ...state.officials].forEach(attachMocapVisual);
-    console.info('TAYODE Footballer GLB ready:', clips.map(clip=>clip.name).join(', '));
+    console.info('TAYODE Footballer GLB ready:', clips.map(clip => clip.name).join(', '));
     await loadKinemIQAnimations(loader);
   } catch (error) {
     mocapLoadFailed = true;
