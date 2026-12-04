@@ -1,24 +1,35 @@
-# TAYODE FOOTBALL Motion Retarget Pipeline
+# TAYODE FOOTBALL — GLB Motion Retarget Pipeline
 
-Current game animation uses a procedural articulated rig. This commit adds the technical capture/retarget specification; it does not claim that recorded motion-capture clips are already bundled.
+## Integrated character asset
 
-## Target interchange
-Export cleaned animation from Blender or MotionBuilder as GLB/glTF. Required humanoid bone map: Hips, Spine, Chest, Neck, Head, Left/RightUpperArm, LowerArm, Hand, UpperLeg, LowerLeg and Foot. Use 30/60 fps, neutral T/A pose, root motion separated from in-place locomotion, and clips for idle, walk, jog, sprint, pass, shot, header, tackle, jump, land, celebration and goalkeeper dive.
+The repository now contains the Footballer skinned character and four selected KinemIQ animation clips in `TAYODE-FOOTBALL-MOCAP-ASSETS.zip`. The Android build workflow extracts the archive to `app/src/main/assets/mocap/` before validation and APK compilation.
 
-## Capture workflow
-1. Record consenting athletes in a controlled environment with multi-camera or inertial capture.
-2. Solve skeleton, clean foot sliding and occlusion, remove root drift.
-3. Retarget to the TAYODE humanoid rig in Blender.
-4. Export GLB, inspect bone mapping and clip timing, then add to app/src/main/assets/mocap/.
-5. Test on low-end Android and retain procedural fallback.
+### Footballer model
+- File: `mocap/player.glb`
+- Skeleton: 17 humanoid joints.
+- Native clips: `Idle`, `Walk`, `Run`.
+- Base mesh and rig source credit/licence: see `mocap/ATTRIBUTION.md`.
 
-Only use motion data licensed for redistribution by TAYODE COMPANY. Do not use real-player likeness scans or commercial mocap libraries without written rights.
+### Selected retargeted clips
+- Sprint: `kinemiq/Run_sprint.glb`.
+- Celebration: `kinemiq/Action_dance.glb`.
+- Slide/Roll response: `kinemiq/Dodge_roll.glb`.
+- Goalkeeper jump response: `kinemiq/Jump_in_the_air.glb`.
 
+KinemIQ animation files contain a separate 66-node humanoid animation hierarchy. The runtime maps the matching torso, arm, hand, leg and foot bones onto the Footballer 17-joint rig through Three.js `SkeletonUtils.retargetClip`. The target rig is cloned for each player, each clone gets its own `AnimationMixer`, and the source model's shared geometry/textures are retained during match cleanup.
 
-## GLB runtime integration (December 2026)
+## Validation
 
-The game now vendors the Three.js r187 `GLTFLoader`, `SkeletonUtils`, and required geometry utilities under `app/src/main/assets/vendor/three/`. At match startup it looks for the offline asset `app/src/main/assets/mocap/player.glb`. The loader accepts only a skinned humanoid mesh with animation clips and at least one named idle/stand/rest/walk/run/jog locomotion clip. It clones the skinned scene per player, creates an independent `AnimationMixer`, and maps named clips to idle, walk, run, sprint, pass/shot, celebration, and goalkeeper-save states. Missing or invalid GLB files retain the existing procedural player rig.
+The CI pipeline:
+1. Requires the ZIP archive and extracts it into the Android assets folder.
+2. Confirms each GLB file exists, is non-empty and begins with the binary glTF signature.
+3. Verifies that the game registers shared geometry/textures before cloning skinned players.
+4. Opens the game in Chromium with WebGL and waits for `window.__TAYODE_MOCAP_STATUS`.
+5. Requires status `ready` and all four retargeted roles: `sprint`, `celebrate`, `slide`, `save`.
+6. Builds and uploads the debug APK only after the browser test passes.
 
-Animation mixers are throttled to 30 Hz on devices reporting 3 GB RAM or less and 60 Hz otherwise. Renderer resolution continues to adapt to measured frame rate. This is a performance guard, not a physical-device FPS certification.
+This test validates file integration and runtime loading/retargeting in the CI browser. It does not certify performance on a physical Android phone.
 
-**Asset status:** the loader/runtime is committed, but `mocap/player.glb` has not yet been added. Therefore real athlete motion is not yet visible in the APK. Export a licensed football humanoid GLB with the required clips and commit it together with its per-clip attribution before describing the mocap feature as complete.
+## Current limitations
+
+KinemIQ clips are general-purpose game animations, not original athlete-recorded motion capture and not dedicated football passing, shooting, heading or goalkeeper-diving clips. Pass/shot currently use procedural kick movement, and the keeper clip is a jump response. Any future athlete capture must be performed with consent, cleaned/retargeted to the game rig, and distributed under a licence that permits TAYODE COMPANY's intended use.
