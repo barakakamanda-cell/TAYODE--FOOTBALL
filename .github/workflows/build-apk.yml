@@ -17,17 +17,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install optional player and animation assets
+      - name: Install required player and animation assets
         run: |
           ASSET_ARCHIVE="TAYODE-FOOTBALL-MOCAP-ASSETS.zip"
-          if [ -f "$ASSET_ARCHIVE" ]; then
-            unzip -o "$ASSET_ARCHIVE" -d app/src/main/assets
-            test -s app/src/main/assets/mocap/player.glb
-            test -s app/src/main/assets/mocap/asset-manifest.json
-            echo "Integrated TAYODE Footballer and selected KinemIQ animation assets."
-          else
-            echo "Optional mocap archive not uploaded; procedural player fallback remains enabled."
-          fi
+          test -s "$ASSET_ARCHIVE"
+          unzip -o "$ASSET_ARCHIVE" -d app/src/main/assets
+          test -s app/src/main/assets/mocap/player.glb
+          test -s app/src/main/assets/mocap/asset-manifest.json
+          test -s app/src/main/assets/mocap/kinemiq/Run_sprint.glb
+          test -s app/src/main/assets/mocap/kinemiq/Action_dance.glb
+          test -s app/src/main/assets/mocap/kinemiq/Dodge_roll.glb
+          test -s app/src/main/assets/mocap/kinemiq/Jump_in_the_air.glb
+          echo "Integrated and verified TAYODE Footballer GLB and four retargeting clips."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
