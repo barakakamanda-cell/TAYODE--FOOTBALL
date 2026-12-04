@@ -1,0 +1,11 @@
+{
+  "enabled": false,
+  "model": "player.glb",
+  "selectedAnimations": {
+    "sprint": "kinemiq/Run_sprint.glb",
+    "celebrate": "kinemiq/Action_dance.glb",
+    "slide": "kinemiq/Dodge_roll.glb",
+    "save": "kinemiq/Jump_in_the_air.glb"
+  },
+  "note": "Optional asset pack is not installed. Upload TAYODE-FOOTBALL-MOCAP-ASSETS.zip to repository root."
+}
