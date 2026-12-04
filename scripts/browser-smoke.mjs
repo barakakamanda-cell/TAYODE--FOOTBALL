@@ -107,6 +107,13 @@ try {
   }
   assert.equal(await page.locator('#scoreValue').textContent(), '0 - 0', 'match should start at 0-0');
 
+  // Verify the actual PASI button releases the ball and records a receiver.
+  await page.click('#passBtn');
+  const passAction = await page.evaluate(() => window.__TAYODE_LAST_ACTION || null);
+  assert.equal(passAction?.type, 'pass', 'PASI button should trigger the pass handler');
+  assert.equal(passAction?.success, true, 'PASI should release the ball when the controlled player starts in possession: ' + JSON.stringify(passAction));
+  assert.ok(Number.isInteger(passAction?.receiver), 'PASI should select a teammate as receiver: ' + JSON.stringify(passAction));
+
   await page.click('#cameraBtn');
   await page.click('#zoomBtn');
   const stick = await page.locator('#stick').boundingBox();
